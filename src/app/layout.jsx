@@ -133,6 +133,18 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning className={`scroll-smooth ${instrumentSans.variable} ${lora.variable} ${zenMaruGothic.variable} ${ibmPlexMono.variable} ${kalam.variable}`}>
       <head>
+        {/* Google tag (gtag.js / GTM) */}
+        <script
+          async
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-MDTNVRQK"
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`,
+          }}
+        />
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
