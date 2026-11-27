@@ -31,6 +31,7 @@ import {
   FileText,
   ArrowRight,
 } from 'lucide-react';
+import Ga4AnalyticsPanel from './Ga4AnalyticsPanel';
 
 export type AnalyticsTab =
   | 'overview'
@@ -40,12 +41,21 @@ export type AnalyticsTab =
   | 'growth'
   | 'traffic'
   | 'engagement'
-  | 'revenue';
+  | 'revenue'
+  | 'google-analytics';
 
 export type TimeRange = '24h' | '7d' | '30d' | '90d' | '12m' | 'custom';
 
 export default function AnalyticsDashboardView() {
-  const [activeSubTab, setActiveSubTab] = useState<AnalyticsTab>('overview');
+  const [activeSubTab, setActiveSubTab] = useState<AnalyticsTab>(() => {
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('ga4_connected') || p.get('ga4_error')) {
+        return 'google-analytics';
+      }
+    }
+    return 'overview';
+  });
   const [timeRange, setTimeRange] = useState<TimeRange>('30d');
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
@@ -76,6 +86,7 @@ export default function AnalyticsDashboardView() {
   // Fetcher for current sub-tab
   const fetchTabMetrics = useCallback(
     async (tab: AnalyticsTab, range: TimeRange, start?: string, end?: string) => {
+      if (tab === 'google-analytics') return;
       setIsLoading(true);
       setErrorMsg(null);
       try {
@@ -151,6 +162,7 @@ export default function AnalyticsDashboardView() {
     { id: 'traffic', label: 'Website Traffic', icon: Globe },
     { id: 'engagement', label: 'Engagement', icon: Activity },
     { id: 'revenue', label: 'Revenue & Conversion', icon: DollarSign },
+    { id: 'google-analytics', label: 'Google Analytics (GA4)', icon: BarChart2 },
   ];
 
   const timeRangesConfig: { id: TimeRange; label: string }[] = [
@@ -293,6 +305,15 @@ export default function AnalyticsDashboardView() {
         {/* SUBTAB 1: OVERVIEW */}
         {activeSubTab === 'overview' && (
           <OverviewSubTab data={overviewData} isLoading={isLoading} formatInr={formatInr} />
+        )}
+
+        {/* SUBTAB 9: GOOGLE ANALYTICS (GA4) */}
+        {activeSubTab === 'google-analytics' && (
+          <Ga4AnalyticsPanel
+            timeRange={timeRange}
+            customStart={customStart}
+            customEnd={customEnd}
+          />
         )}
 
         {/* SUBTAB 2: USERS */}
