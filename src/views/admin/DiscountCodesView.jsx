@@ -287,7 +287,7 @@ export default function DiscountCodesView({ showToast }) {
         <div>
           <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#4E7A66]">
             <Tag className="w-3.5 h-3.5" />
-            <span>Marketing &rarr; Discount Codes</span>
+            <span>Discount Codes</span>
           </div>
           <h2 className="font-serif text-xl font-semibold text-[#132A24] mt-1">
             Promotions &amp; Campaign Manager

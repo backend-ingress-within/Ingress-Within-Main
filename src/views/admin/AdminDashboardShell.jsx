@@ -389,7 +389,7 @@ export default function AdminDashboardShell({ admin, onLogout, initialTab = 'ove
     { id: 'clients', label: 'Client Directory', icon: User },
     { id: 'sessions', label: 'Clinical Sessions', icon: Calendar },
     { id: 'payments', label: 'Revenue & Orders', icon: CreditCard },
-    { id: 'discounts', label: 'Marketing → Discount Codes', icon: Tag },
+    { id: 'discounts', label: 'Discount Codes', icon: Tag },
     { id: 'payouts', label: 'Therapist Payouts', icon: Banknote },
     { id: 'api-usage', label: 'API Usage & Traffic', icon: Activity },
     { id: 'health', label: 'System Health', icon: HeartPulse },
