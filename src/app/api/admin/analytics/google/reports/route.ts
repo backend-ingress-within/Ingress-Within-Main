@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuthorizedAdmin } from '../../../../../../lib/auth/adminAuthHelper';
-import { Ga4DataService } from '../../../../../../lib/analytics/ga4DataService';
+import { Ga4DataService, Ga4ComparisonMode } from '../../../../../../lib/analytics/ga4DataService';
 
 /**
  * GET /api/admin/analytics/google/reports
@@ -15,8 +15,10 @@ export async function GET(request: NextRequest) {
     const range = searchParams.get('range') || '30d';
     const startDate = searchParams.get('startDate') || undefined;
     const endDate = searchParams.get('endDate') || undefined;
+    const compare = (searchParams.get('compare') || 'previous_period') as Ga4ComparisonMode;
+    const forceRefresh = searchParams.get('refresh') === 'true';
 
-    const data = await Ga4DataService.getAnalyticsReport(range, startDate, endDate);
+    const data = await Ga4DataService.getAnalyticsReport(range, startDate, endDate, compare, forceRefresh);
     return NextResponse.json({ success: true, data });
   } catch (err: any) {
     return NextResponse.json(

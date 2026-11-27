@@ -314,10 +314,10 @@ async function run() {
     assert.equal(report.realtime.activeUsers, 7);
     assert.ok(report.locations.length > 0);
 
-    // Simulate 429 quota exceeded
+    // Simulate 429 quota exceeded (bypass 60s cache with forceRefresh=true)
     failMode = '429';
     await assert.rejects(
-      () => Ga4DataService.getAnalyticsReport('30d'),
+      () => Ga4DataService.getAnalyticsReport('30d', undefined, undefined, 'previous_period', true),
       (err: any) => err.code === 'GA4_QUOTA_EXCEEDED' && err.status === 429
     );
   });
