@@ -331,6 +331,16 @@ async function run() {
     );
   });
 
+  // 9. Detect Client ID accidentally pasted into GOOGLE_OAUTH_CLIENT_SECRET
+  await test('9. Detects when GOOGLE_OAUTH_CLIENT_SECRET mistakenly holds a Client ID', async () => {
+    setTestGa4Env(true);
+    process.env.GOOGLE_OAUTH_CLIENT_SECRET = process.env.GOOGLE_OAUTH_CLIENT_ID;
+    assert.throws(
+      () => Ga4OAuthService.assertConfigured('https://ingresswithin.com'),
+      (err: any) => err.code === 'GA4_INVALID_CLIENT_SECRET_FORMAT'
+    );
+  });
+
   console.log('\n================================================================');
   console.log(`GA4 OAUTH SUITE RESULT: ${passed}/${passed + failed} passed`);
   console.log('================================================================');

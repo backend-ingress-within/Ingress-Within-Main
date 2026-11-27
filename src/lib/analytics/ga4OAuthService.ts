@@ -70,12 +70,17 @@ export class Ga4OAuthService {
     return `https://ingresswithin.com${GA4_CANONICAL_CALLBACK_PATH}`;
   }
 
+  private static sanitizeEnv(val?: string): string {
+    if (!val) return '';
+    return val.trim().replace(/^["']|["']$/g, '').trim();
+  }
+
   public static getConfigStatus(requestOrigin?: string): Ga4ConfigStatus {
-    const enabled = process.env.GA4_ENABLED === 'true';
-    const propertyId = (process.env.GA4_PROPERTY_ID || '').trim().replace(/^properties\//, '');
-    const clientId = (process.env.GOOGLE_OAUTH_CLIENT_ID || '').trim();
-    const clientSecret = (process.env.GOOGLE_OAUTH_CLIENT_SECRET || '').trim();
-    const encKey = (process.env.GA4_TOKEN_ENCRYPTION_KEY || '').trim();
+    const enabled = this.sanitizeEnv(process.env.GA4_ENABLED) === 'true';
+    const propertyId = this.sanitizeEnv(process.env.GA4_PROPERTY_ID).replace(/^properties\//, '');
+    const clientId = this.sanitizeEnv(process.env.GOOGLE_OAUTH_CLIENT_ID);
+    const clientSecret = this.sanitizeEnv(process.env.GOOGLE_OAUTH_CLIENT_SECRET);
+    const encKey = this.sanitizeEnv(process.env.GA4_TOKEN_ENCRYPTION_KEY);
 
     const missingEnvVars: string[] = [];
     if (!enabled) missingEnvVars.push('GA4_ENABLED=true');
@@ -107,10 +112,23 @@ export class Ga4OAuthService {
       err.missingEnvVars = cfg.missingEnvVars;
       throw err;
     }
+
+    const clientId = this.sanitizeEnv(process.env.GOOGLE_OAUTH_CLIENT_ID);
+    const clientSecret = this.sanitizeEnv(process.env.GOOGLE_OAUTH_CLIENT_SECRET);
+
+    if (clientSecret === clientId || clientSecret.endsWith('.apps.googleusercontent.com')) {
+      const err: any = new Error(
+        'GOOGLE_OAUTH_CLIENT_SECRET appears to contain a Google OAuth Client ID instead of the Client Secret. Please replace it in your server environment with the matching GA4 OAuth Client Secret (starting with GOCSPX-).'
+      );
+      err.code = 'GA4_INVALID_CLIENT_SECRET_FORMAT';
+      err.status = 500;
+      throw err;
+    }
+
     return {
       ...cfg,
-      clientId: process.env.GOOGLE_OAUTH_CLIENT_ID!.trim(),
-      clientSecret: process.env.GOOGLE_OAUTH_CLIENT_SECRET!.trim(),
+      clientId,
+      clientSecret,
     };
   }
 
