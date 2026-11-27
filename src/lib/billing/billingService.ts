@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import Razorpay from 'razorpay';
 import { ApiUsageService } from '../admin/apiUsageService';
 import { ComplimentaryAccessService } from './complimentaryAccessService';
+import { DiscountService, DiscountedSelfHelpPricingBreakdown, DiscountCampaign } from '../discounts/discountService';
 
 export const GST_RATE = 0.18; // 18% standard GST
 
@@ -404,11 +405,44 @@ export class BillingService {
   }
 
   /**
-   * Creates one-time order for modules / touch packs.
+   * Creates one-time order for modules / touch packs with optional promotional coupon validation.
    */
-  public static async createOneTimeOrder(userId: string, productId: string, idempotencyKey?: string) {
+  public static async createOneTimeOrder(userId: string, productId: string, idempotencyKey?: string, couponCode?: string) {
     const product = await this.getProductById(productId);
-    const pricing = this.calculatePricing(product.price_inr, product.gst_rate);
+    let pricing = this.calculatePricing(product.price_inr, product.gst_rate);
+    let appliedCampaign: DiscountCampaign | null = null;
+    let discountBreakdown: DiscountedSelfHelpPricingBreakdown | null = null;
+
+    const codeToValidate = couponCode ? DiscountService.normalizeCouponCode(couponCode) : '';
+    if (codeToValidate) {
+      const validation = await DiscountService.validateCampaign({
+        category: 'self_help',
+        code: codeToValidate,
+        eligibleAmountPaise: product.price_inr,
+        userId,
+        productId: product.sku || product.id,
+        selfHelpGstRate: product.gst_rate,
+        selfHelpGstInclusive: true,
+      });
+      if (!validation.valid || !validation.campaign || !validation.selfHelpBreakdown) {
+        const err: any = new Error(validation.message || 'Invalid coupon code.');
+        err.code = validation.reasonCode || 'INVALID_COUPON';
+        err.status = 400;
+        throw err;
+      }
+      appliedCampaign = validation.campaign;
+      discountBreakdown = validation.selfHelpBreakdown;
+      pricing = {
+        subtotalPaise: discountBreakdown.subtotalPaise,
+        gstPaise: discountBreakdown.gstPaise,
+        totalPaise: discountBreakdown.finalPayablePaise,
+        formattedSubtotal: `₹${(discountBreakdown.subtotalPaise / 100).toFixed(2)}`,
+        formattedGst: `₹${(discountBreakdown.gstPaise / 100).toFixed(2)}`,
+        formattedTotal: `₹${(discountBreakdown.finalPayablePaise / 100).toFixed(2)}`,
+        gstRate: product.gst_rate,
+      };
+    }
+
     const razorpay = this.getRazorpayClient();
     const key_id = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock_key';
 
@@ -423,7 +457,8 @@ export class BillingService {
           receipt: `rcpt_${Date.now().toString().slice(-8)}`,
           notes: {
             user_id: userId,
-            product_id: product.id
+            product_id: product.id,
+            ...(appliedCampaign ? { coupon_code: appliedCampaign.code || 'AUTO' } : {}),
           }
         });
         const rzpLatency = Date.now() - rzpStart;
@@ -454,8 +489,9 @@ export class BillingService {
       }
     }
 
+    let insertedOrderId: string | null = null;
     try {
-      await supabase
+      const { data: insertedOrder } = await supabase
         .from('orders')
         .insert({
           user_id: userId,
@@ -466,10 +502,37 @@ export class BillingService {
           currency: 'INR',
           gateway_order_id: gatewayOrderId,
           status: 'pending',
-          idempotency_key: idempotencyKey || null
-        });
+          idempotency_key: idempotencyKey || null,
+          ...(discountBreakdown ? { metadata: { discount_breakdown: discountBreakdown } } : {}),
+        })
+        .select('id')
+        .maybeSingle();
+      insertedOrderId = insertedOrder?.id || null;
     } catch (e: any) {
       console.warn('[BillingService] Orders DB notice:', e.message);
+    }
+
+    if (appliedCampaign && discountBreakdown) {
+      try {
+        const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        await DiscountService.reserveRedemption({
+          campaign: appliedCampaign,
+          category: 'self_help',
+          userId,
+          orderId: insertedOrderId || undefined,
+          razorpayOrderId: gatewayOrderId,
+          originalEligibleAmountPaise: discountBreakdown.originalPricePaise,
+          discountAmountPaise: discountBreakdown.discountPaise,
+          finalEligibleAmountPaise: discountBreakdown.finalPayablePaise,
+          platformFeePaise: 0,
+          taxPaise: discountBreakdown.gstPaise,
+          finalPayablePaise: discountBreakdown.finalPayablePaise,
+          promotionalExpensePaise: discountBreakdown.promotionalExpensePaise,
+          expiresAt,
+        });
+      } catch (resErr) {
+        console.warn('[BillingService] Notice reserving self-help discount:', resErr);
+      }
     }
 
     return {
@@ -481,7 +544,8 @@ export class BillingService {
       product: {
         id: product.id,
         name: product.name,
-        pricing
+        pricing,
+        ...(discountBreakdown ? { discountBreakdown } : {}),
       }
     };
   }
@@ -647,7 +711,7 @@ export class BillingService {
       }
     }
 
-    // 3. If order, update orders table
+    // 3. If order, update orders table & confirm any promotional discount redemption
     if (orderId) {
       await supabase
         .from('orders')
@@ -657,6 +721,15 @@ export class BillingService {
           updated_at: now.toISOString()
         })
         .eq('gateway_order_id', orderId);
+
+      try {
+        await DiscountService.confirmRedemption({
+          razorpayOrderId: orderId,
+          razorpayPaymentId: paymentId,
+        });
+      } catch (promoErr) {
+        console.warn('[BillingService] Notice confirming self-help discount redemption:', promoErr);
+      }
     }
 
     // 4. Grant Entitlement

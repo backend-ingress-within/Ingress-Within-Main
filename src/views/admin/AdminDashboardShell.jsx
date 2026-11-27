@@ -54,6 +54,7 @@ import {
   Send,
   Stethoscope,
   ClipboardList,
+  Tag,
 } from 'lucide-react';
 import ApiTrafficCenterView from './ApiTrafficCenterView';
 import AnalyticsDashboardView from './AnalyticsDashboardView';
@@ -61,6 +62,7 @@ import TherapyRelationshipsView from './TherapyRelationshipsView';
 import TherapistOverviewView from './TherapistOverviewView';
 import ManualMatchingReviewsView from './ManualMatchingReviewsView';
 import LeadPipelineView from './LeadPipelineView';
+import DiscountCodesView from './DiscountCodesView';
 
 export default function AdminDashboardShell({ admin, onLogout, initialTab = 'overview' }) {
   const [activeTab, setActiveTab] = useState(() => {
@@ -387,6 +389,7 @@ export default function AdminDashboardShell({ admin, onLogout, initialTab = 'ove
     { id: 'clients', label: 'Client Directory', icon: User },
     { id: 'sessions', label: 'Clinical Sessions', icon: Calendar },
     { id: 'payments', label: 'Revenue & Orders', icon: CreditCard },
+    { id: 'discounts', label: 'Marketing → Discount Codes', icon: Tag },
     { id: 'payouts', label: 'Therapist Payouts', icon: Banknote },
     { id: 'api-usage', label: 'API Usage & Traffic', icon: Activity },
     { id: 'health', label: 'System Health', icon: HeartPulse },
@@ -1071,6 +1074,10 @@ export default function AdminDashboardShell({ admin, onLogout, initialTab = 'ove
           {/* ========================================================================= */}
           {activeTab === 'analytics' && (
             <AnalyticsDashboardView />
+          )}
+
+          {activeTab === 'discounts' && (
+            <DiscountCodesView showToast={showToast} />
           )}
 
           {/* ========================================================================= */}

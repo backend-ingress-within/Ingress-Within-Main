@@ -54,6 +54,54 @@ export default function GuestBookingView({ token }) {
   const [reconciliationNotice, setReconciliationNotice] = useState(null);
   const [lastPaymentPayload, setLastPaymentPayload] = useState(null);
 
+  // Coupon / Promo Code
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponError, setCouponError] = useState(null);
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
+
+  const handleApplyCoupon = async () => {
+    const trimmed = couponInput.trim().toUpperCase();
+    if (!trimmed) {
+      setCouponError('Please enter a coupon code.');
+      return;
+    }
+    setIsValidatingCoupon(true);
+    setCouponError(null);
+    try {
+      const res = await fetch('/api/discounts/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: trimmed,
+          category: 'therapy',
+          bookingToken: token,
+          sessionType: 'video',
+          guestPhone: guestPhone.trim() || undefined,
+          guestEmail: guestEmail.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.valid) {
+        setAppliedCoupon(null);
+        setCouponError(data.message || 'Invalid coupon code.');
+        return;
+      }
+      setAppliedCoupon(data);
+      setCouponInput(data.campaign?.code || trimmed);
+    } catch {
+      setCouponError('Unable to validate coupon code right now.');
+    } finally {
+      setIsValidatingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput('');
+    setCouponError(null);
+  };
+
   const fetchBookingData = async () => {
     if (!token) {
       setError({
@@ -322,6 +370,7 @@ export default function GuestBookingView({ token }) {
           slotStart: selectedSlot.start,
           slotEnd: selectedSlot.end,
           clientNotes: clientNotes.trim() || null,
+          couponCode: appliedCoupon?.campaign?.code || null,
         }),
       });
 
@@ -896,9 +945,65 @@ export default function GuestBookingView({ token }) {
                           </div>
                         </div>
                         <span className="text-xs font-bold text-emerald-800">
-                          ₹{pricing.totalInr.toLocaleString('en-IN')}
+                          ₹{(appliedCoupon?.pricing?.finalPayableInr ?? pricing.totalInr).toLocaleString('en-IN')}
                         </span>
                       </div>
+
+                      {/* Guest Promo Code Box */}
+                      {!createdOrder && (
+                        <div className="p-3.5 rounded-xl bg-[#FAFAF8] border border-[#132A24]/10 space-y-2">
+                          <label className="block text-[11px] font-semibold text-[#132A24]/70 uppercase tracking-wider">
+                            Have a coupon code?
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={couponInput}
+                              onChange={(e) => {
+                                setCouponInput(e.target.value.toUpperCase());
+                                if (couponError) setCouponError(null);
+                              }}
+                              disabled={Boolean(appliedCoupon) || isValidatingCoupon || isSubmittingOrder}
+                              placeholder="Enter promo code"
+                              className="flex-1 px-3 py-2 text-xs uppercase rounded-xl border border-[#132A24]/15 bg-white focus:outline-hidden focus:ring-1 focus:ring-emerald-700 disabled:bg-gray-100"
+                            />
+                            {appliedCoupon ? (
+                              <button
+                                type="button"
+                                onClick={handleRemoveCoupon}
+                                disabled={isSubmittingOrder}
+                                className="px-3.5 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 cursor-pointer"
+                              >
+                                Remove
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={handleApplyCoupon}
+                                disabled={isValidatingCoupon || !couponInput.trim() || isSubmittingOrder}
+                                className="px-3.5 py-2 text-xs font-semibold text-white bg-emerald-800 rounded-xl hover:bg-emerald-900 disabled:opacity-50 cursor-pointer"
+                              >
+                                {isValidatingCoupon ? 'Applying...' : 'Apply'}
+                              </button>
+                            )}
+                          </div>
+                          {couponError && <p className="text-[11px] text-rose-600 font-medium">{couponError}</p>}
+                          {appliedCoupon && (
+                            <div className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 space-y-1">
+                              <div className="flex justify-between font-semibold">
+                                <span>{appliedCoupon.campaign?.name} ({appliedCoupon.campaign?.code})</span>
+                                <span>−₹{(appliedCoupon.pricing?.therapyDiscountInr || 0).toLocaleString('en-IN')}</span>
+                              </div>
+                              <div className="text-[10px] text-emerald-700">
+                                {appliedCoupon.message} (₹99 platform fee remains unchanged)
+                                {appliedCoupon.remainingCustomerUses != null && (
+                                  <span> &bull; {appliedCoupon.remainingCustomerUses} eligible {appliedCoupon.remainingCustomerUses === 1 ? 'use' : 'uses'} remaining</span>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {/* Active Slot Hold Banner (if hold already acquired) */}
                       {createdOrder && (
@@ -1105,7 +1210,7 @@ export default function GuestBookingView({ token }) {
                                 <>
                                   <Lock className="w-4 h-4" />
                                   <span>
-                                    Reserve Slot &amp; Pay ₹{pricing.totalInr.toLocaleString('en-IN')}
+                                    Reserve Slot &amp; Pay ₹{(appliedCoupon?.pricing?.finalPayableInr ?? pricing.totalInr).toLocaleString('en-IN')}
                                   </span>
                                   <ChevronRight className="w-4 h-4 ml-1" />
                                 </>

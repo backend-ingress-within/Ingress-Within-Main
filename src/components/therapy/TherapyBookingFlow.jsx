@@ -51,6 +51,12 @@ export default function TherapyBookingFlow({
   const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [confirmedData, setConfirmedData] = useState(null);
 
+  // Coupon / Promo Code
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponError, setCouponError] = useState(null);
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
+
 
   // Reset when opened
   useEffect(() => {
@@ -67,6 +73,9 @@ export default function TherapyBookingFlow({
       setBookingOrder(null);
       setConfirmedData(null);
       setAuthoritativePricing(null);
+      setCouponInput('');
+      setAppliedCoupon(null);
+      setCouponError(null);
     }
   }, [isOpen, initialTherapist]);
 
@@ -148,11 +157,59 @@ export default function TherapyBookingFlow({
     ? authoritativePricing.platformFeeInr
     : 99;
 
-  const totalAmount = authoritativePricing?.totalInr != null
-    ? authoritativePricing.totalInr
-    : (authoritativePricing?.totalPaise != null
-      ? Math.round(authoritativePricing.totalPaise / 100)
-      : therapyFee + therapyGst + platformFee);
+  const discountAmount = appliedCoupon?.pricing?.therapyDiscountInr || 0;
+  const discountedTherapyFee = appliedCoupon?.pricing?.finalTherapyFeeInr != null
+    ? appliedCoupon.pricing.finalTherapyFeeInr
+    : therapyFee;
+
+  const totalAmount = appliedCoupon?.pricing?.finalPayableInr != null
+    ? appliedCoupon.pricing.finalPayableInr
+    : (authoritativePricing?.totalInr != null
+      ? authoritativePricing.totalInr
+      : (authoritativePricing?.totalPaise != null
+        ? Math.round(authoritativePricing.totalPaise / 100)
+        : therapyFee + therapyGst + platformFee));
+
+  const handleApplyCoupon = async () => {
+    const trimmed = couponInput.trim().toUpperCase();
+    if (!trimmed || !selectedTherapist?.id) {
+      setCouponError('Please enter a coupon code.');
+      return;
+    }
+    setIsValidatingCoupon(true);
+    setCouponError(null);
+    try {
+      const res = await fetch('/api/discounts/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: trimmed,
+          category: 'therapy',
+          therapistAccountId: selectedTherapist.id,
+          sessionType: 'video',
+          guestEmail: clientEmail || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.valid) {
+        setAppliedCoupon(null);
+        setCouponError(data.message || 'Invalid coupon code.');
+        return;
+      }
+      setAppliedCoupon(data);
+      setCouponInput(data.campaign?.code || trimmed);
+    } catch {
+      setCouponError('Unable to validate coupon code right now.');
+    } finally {
+      setIsValidatingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput('');
+    setCouponError(null);
+  };
 
   // Handle Order Creation and Razorpay Checkout
   const handleProceedToPayment = async () => {
@@ -183,6 +240,7 @@ export default function TherapyBookingFlow({
           modality: 'telehealth',
           clientNotes: clientNotes || undefined,
           clientEmail: trimmedEmail,
+          couponCode: appliedCoupon?.campaign?.code || undefined,
         }),
       });
 
@@ -613,6 +671,20 @@ export default function TherapyBookingFlow({
                     <span className="font-medium text-gray-900">₹{therapyFee.toLocaleString('en-IN')}</span>
                   </div>
 
+                  {appliedCoupon && discountAmount > 0 && (
+                    <div className="flex justify-between text-xs text-emerald-700 font-medium">
+                      <span>
+                        Promo ({appliedCoupon.campaign?.code})
+                        {appliedCoupon.remainingCustomerUses != null && (
+                          <span className="text-[10px] text-emerald-600 ml-1">
+                            ({appliedCoupon.remainingCustomerUses} eligible {appliedCoupon.remainingCustomerUses === 1 ? 'use' : 'uses'} left)
+                          </span>
+                        )}
+                      </span>
+                      <span>−₹{discountAmount.toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
+
                   <div className="flex justify-between text-xs text-gray-600">
                     <span>Applicable GST on Session</span>
                     <span className="text-gray-500">
@@ -628,6 +700,50 @@ export default function TherapyBookingFlow({
                     <p className="text-[10px] text-gray-400 leading-tight">
                       Platform fee for administrative operations, booking management, and access to the Ingress Within platform.
                     </p>
+                  </div>
+
+                  {/* Coupon Code Input */}
+                  <div className="pt-2 border-t border-gray-200/80 space-y-1.5">
+                    <label className="block text-[11px] font-semibold text-gray-700">
+                      Have a coupon code?
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) => {
+                          setCouponInput(e.target.value.toUpperCase());
+                          if (couponError) setCouponError(null);
+                        }}
+                        disabled={Boolean(appliedCoupon) || isValidatingCoupon}
+                        placeholder="Enter promo code"
+                        className="flex-1 px-3 py-1.5 text-xs uppercase rounded-lg border border-gray-300 bg-white focus:outline-hidden focus:ring-1 focus:ring-emerald-700 disabled:bg-gray-100"
+                      />
+                      {appliedCoupon ? (
+                        <button
+                          type="button"
+                          onClick={handleRemoveCoupon}
+                          className="px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleApplyCoupon}
+                          disabled={isValidatingCoupon || !couponInput.trim()}
+                          className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-800 rounded-lg hover:bg-emerald-900 disabled:opacity-50 cursor-pointer"
+                        >
+                          {isValidatingCoupon ? 'Applying...' : 'Apply'}
+                        </button>
+                      )}
+                    </div>
+                    {couponError && <p className="text-[11px] text-rose-600 font-medium">{couponError}</p>}
+                    {appliedCoupon && (
+                      <p className="text-[11px] text-emerald-700 font-medium">
+                        {appliedCoupon.message} (Discount applies to session fee; ₹99 platform fee unchanged)
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex justify-between text-sm font-semibold text-gray-900 pt-2 border-t border-gray-200">

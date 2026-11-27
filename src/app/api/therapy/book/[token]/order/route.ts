@@ -44,6 +44,7 @@ export async function POST(
       sessionType,
       modality,
       clientNotes,
+      couponCode,
       idempotencyKey: bodyIdempotencyKey,
     } = body;
 
@@ -143,6 +144,7 @@ export async function POST(
       sessionType: sessionType || 'video',
       modality: modality || 'telehealth',
       clientNotes: typeof clientNotes === 'string' ? clientNotes.trim() : null,
+      couponCode: typeof couponCode === 'string' ? couponCode.trim() : null,
       idempotencyKey,
     });
 

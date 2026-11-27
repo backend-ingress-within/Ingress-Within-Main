@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { therapistAccountId, slotStart, slotEnd, sessionType, modality, clientNotes, clientEmail } = body;
+    const { therapistAccountId, slotStart, slotEnd, sessionType, modality, clientNotes, clientEmail, couponCode } = body;
 
     if (!therapistAccountId || !slotStart || !slotEnd) {
       return NextResponse.json(
@@ -31,6 +31,7 @@ export async function POST(request: NextRequest) {
       modality,
       clientNotes,
       clientEmail,
+      couponCode: typeof couponCode === 'string' ? couponCode : null,
       isFirstSessionCoordination: false,
     });
 

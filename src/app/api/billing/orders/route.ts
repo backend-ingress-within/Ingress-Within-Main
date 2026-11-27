@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { product_id, idempotency_key } = body;
+    const { product_id, idempotency_key, coupon_code } = body;
     if (!product_id) {
       return NextResponse.json(
         { error: { code: 'BAD_REQUEST', message: 'Product ID is required.' } },
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = await BillingService.createOneTimeOrder(authUser.userId, product_id, idempotency_key);
+    const result = await BillingService.createOneTimeOrder(authUser.userId, product_id, idempotency_key, coupon_code);
 
     console.log(`[Billing API] billing.order.created user=${authUser.userId} order=${result.order_id}`);
 

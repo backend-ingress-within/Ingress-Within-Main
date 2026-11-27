@@ -11,6 +11,7 @@ import {
   verifyClientConsent,
 } from './relationshipBookingLinkService';
 import { TherapyPricingConfig, AuthoritativeTherapyPricing } from './therapyPricingConfig';
+import { DiscountService, DiscountedTherapyPricingBreakdown, DiscountCampaign } from '../discounts/discountService';
 
 export interface CreateGuestBookingOrderInput {
   token: string;
@@ -23,6 +24,7 @@ export interface CreateGuestBookingOrderInput {
   modality?: string;
   clientNotes?: string | null;
   idempotencyKey?: string | null;
+  couponCode?: string | null;
 }
 
 export interface GuestBookingOrderResult {
@@ -45,6 +47,10 @@ export interface GuestBookingOrderResult {
     gstAmount: number;
     totalAmount: number;
     therapyFee?: number;
+    originalTherapyFee?: number;
+    discountAmount?: number;
+    couponCode?: string | null;
+    campaignName?: string | null;
     platformFee?: number;
     isTherapyGstExempt?: boolean;
     platformFeeGst?: number;
@@ -463,6 +469,7 @@ export class SessionBookingService {
     isFirstSessionCoordination?: boolean;
     clientNotes?: string;
     clientEmail?: string;
+    couponCode?: string | null;
   }) {
     const { userId, therapistAccountId, slotStart, slotEnd } = params;
 
@@ -614,8 +621,75 @@ export class SessionBookingService {
       throw err;
     }
 
-    // 3. Authoritative Pricing
+    // 3. Authoritative Pricing & Server-Side Discount Validation
     const pricing = await this.getAuthoritativePricing(therapistAccountId);
+    let appliedCampaign: DiscountCampaign | null = null;
+    let discountBreakdown: DiscountedTherapyPricingBreakdown | null = null;
+
+    let codeToValidate = params.couponCode ? DiscountService.normalizeCouponCode(params.couponCode) : '';
+    if (!codeToValidate) {
+      const autoCampaigns = await DiscountService.getAutomaticCampaigns('therapy');
+      for (const autoCamp of autoCampaigns) {
+        if (autoCamp.code) {
+          const autoCheck = await DiscountService.validateCampaign({
+            category: 'therapy',
+            code: autoCamp.code,
+            eligibleAmountPaise: pricing.therapyFeePaise,
+            userId,
+            guestEmail: params.clientEmail || null,
+            relationshipId,
+            sessionType: params.sessionType || 'video',
+            isTherapyGstExempt: pricing.isTherapyGstExempt,
+            therapyGstRate: pricing.therapyGstRate,
+          });
+          if (autoCheck.valid && autoCheck.campaign && autoCheck.therapyBreakdown) {
+            appliedCampaign = autoCheck.campaign;
+            discountBreakdown = autoCheck.therapyBreakdown;
+            break;
+          }
+        }
+      }
+    } else {
+      const validation = await DiscountService.validateCampaign({
+        category: 'therapy',
+        code: codeToValidate,
+        eligibleAmountPaise: pricing.therapyFeePaise,
+        userId,
+        guestEmail: params.clientEmail || null,
+        relationshipId,
+        sessionType: params.sessionType || 'video',
+        isTherapyGstExempt: pricing.isTherapyGstExempt,
+        therapyGstRate: pricing.therapyGstRate,
+      });
+      if (!validation.valid || !validation.campaign || !validation.therapyBreakdown) {
+        const err: any = new Error(validation.message || 'Invalid coupon code.');
+        err.code = validation.reasonCode || 'INVALID_COUPON';
+        err.status = 400;
+        throw err;
+      }
+      appliedCampaign = validation.campaign;
+      discountBreakdown = validation.therapyBreakdown;
+    }
+
+    const finalPayablePaise = discountBreakdown ? discountBreakdown.finalPayablePaise : pricing.totalPaise;
+    const finalPricingSnapshot = discountBreakdown
+      ? {
+          ...pricing,
+          therapyFeePaise: discountBreakdown.finalTherapyFeePaise,
+          therapyFeeInr: discountBreakdown.finalTherapyFeeInr,
+          originalTherapyFeePaise: discountBreakdown.originalTherapyFeePaise,
+          originalTherapyFeeInr: discountBreakdown.originalTherapyFeeInr,
+          therapyDiscountPaise: discountBreakdown.therapyDiscountPaise,
+          therapyDiscountInr: discountBreakdown.therapyDiscountInr,
+          therapyGstPaise: discountBreakdown.therapyGstPaise,
+          therapyGstInr: discountBreakdown.therapyGstInr,
+          totalPaise: discountBreakdown.finalPayablePaise,
+          totalInr: discountBreakdown.finalPayableInr,
+          subtotalPaise: discountBreakdown.finalTherapyFeePaise,
+          subtotalInr: discountBreakdown.finalTherapyFeeInr,
+          discountBreakdown,
+        }
+      : pricing;
 
     // 4. Generate unique booking reference
     const bookingReference = `IW-BKG-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
@@ -633,13 +707,14 @@ export class SessionBookingService {
     if (rzp) {
       try {
         const order = await rzp.orders.create({
-          amount: pricing.totalPaise,
+          amount: finalPayablePaise,
           currency: 'INR',
           receipt: bookingReference,
           notes: {
             booking_reference: bookingReference,
             therapist_account_id: therapistAccountId,
             user_id: userId,
+            ...(appliedCampaign ? { coupon_code: appliedCampaign.code || 'AUTO' } : {}),
           },
         });
         razorpayOrderId = order.id;
@@ -665,7 +740,7 @@ export class SessionBookingService {
         modality: params.modality || 'telehealth',
         booking_type: bookingType,
         booking_status: 'pending_payment',
-        amount_paise: pricing.totalPaise,
+        amount_paise: finalPayablePaise,
         currency: 'INR',
         razorpay_order_id: razorpayOrderId,
         payment_status: 'pending',
@@ -673,7 +748,8 @@ export class SessionBookingService {
         metadata: {
           client_notes: params.clientNotes || null,
           client_email: params.clientEmail ? params.clientEmail.trim().toLowerCase() : null,
-          pricing,
+          pricing: finalPricingSnapshot,
+          ...(discountBreakdown ? { discount_breakdown: discountBreakdown } : {}),
         },
       })
       .select('*')
@@ -684,16 +760,46 @@ export class SessionBookingService {
       throw new Error('Failed to create session booking.');
     }
 
+    if (appliedCampaign && discountBreakdown) {
+      try {
+        await DiscountService.reserveRedemption({
+          campaign: appliedCampaign,
+          category: 'therapy',
+          userId,
+          guestEmail: params.clientEmail || null,
+          relationshipId,
+          bookingId: booking.id,
+          razorpayOrderId,
+          originalEligibleAmountPaise: discountBreakdown.originalTherapyFeePaise,
+          discountAmountPaise: discountBreakdown.therapyDiscountPaise,
+          finalEligibleAmountPaise: discountBreakdown.finalTherapyFeePaise,
+          platformFeePaise: discountBreakdown.platformFeePaise,
+          taxPaise: discountBreakdown.therapyGstPaise + discountBreakdown.platformFeeGstPaise,
+          finalPayablePaise: discountBreakdown.finalPayablePaise,
+          therapistEarningsBasisPaise: discountBreakdown.therapistEarningsBasisPaise,
+          platformRevenuePaise: discountBreakdown.platformRevenuePaise,
+          promotionalExpensePaise: discountBreakdown.promotionalExpensePaise,
+          expiresAt,
+        });
+      } catch (resErr) {
+        await supabase
+          .from('therapy_session_bookings')
+          .update({ booking_status: 'expired', cancellation_reason: 'PROMO_RESERVATION_FAILED' })
+          .eq('id', booking.id);
+        throw resErr;
+      }
+    }
+
     return {
       bookingId: booking.id,
       bookingReference,
       razorpayOrderId,
-      amountPaise: pricing.totalPaise,
+      amountPaise: finalPayablePaise,
       currency: 'INR',
       keyId: process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_key',
       expiresAt,
       bypassPayment: isPaymentBypassed,
-      pricing,
+      pricing: finalPricingSnapshot,
     };
   }
 
@@ -942,8 +1048,77 @@ export class SessionBookingService {
         throw err;
       }
 
-      // 6. Authoritative Pricing Calculation
+      // 6. Authoritative Pricing Calculation & Server-Side Discount Validation
       const pricing = await this.getAuthoritativePricing(therapistAccountId);
+      let appliedCampaign: DiscountCampaign | null = null;
+      let discountBreakdown: DiscountedTherapyPricingBreakdown | null = null;
+
+      const codeToValidate = input.couponCode ? DiscountService.normalizeCouponCode(input.couponCode) : '';
+      if (!codeToValidate) {
+        const autoCampaigns = await DiscountService.getAutomaticCampaigns('therapy');
+        for (const autoCamp of autoCampaigns) {
+          if (autoCamp.code) {
+            const autoCheck = await DiscountService.validateCampaign({
+              category: 'therapy',
+              code: autoCamp.code,
+              eligibleAmountPaise: pricing.therapyFeePaise,
+              userId,
+              guestPhone: phoneNumber,
+              guestEmail: email,
+              relationshipId,
+              sessionType: input.sessionType || 'video',
+              isTherapyGstExempt: pricing.isTherapyGstExempt,
+              therapyGstRate: pricing.therapyGstRate,
+            });
+            if (autoCheck.valid && autoCheck.campaign && autoCheck.therapyBreakdown) {
+              appliedCampaign = autoCheck.campaign;
+              discountBreakdown = autoCheck.therapyBreakdown;
+              break;
+            }
+          }
+        }
+      } else {
+        const validation = await DiscountService.validateCampaign({
+          category: 'therapy',
+          code: codeToValidate,
+          eligibleAmountPaise: pricing.therapyFeePaise,
+          userId,
+          guestPhone: phoneNumber,
+          guestEmail: email,
+          relationshipId,
+          sessionType: input.sessionType || 'video',
+          isTherapyGstExempt: pricing.isTherapyGstExempt,
+          therapyGstRate: pricing.therapyGstRate,
+        });
+        if (!validation.valid || !validation.campaign || !validation.therapyBreakdown) {
+          const err: any = new Error(validation.message || 'Invalid coupon code.');
+          err.code = validation.reasonCode || 'INVALID_COUPON';
+          err.status = 400;
+          throw err;
+        }
+        appliedCampaign = validation.campaign;
+        discountBreakdown = validation.therapyBreakdown;
+      }
+
+      const finalPayablePaise = discountBreakdown ? discountBreakdown.finalPayablePaise : pricing.totalPaise;
+      const finalPricingSnapshot = discountBreakdown
+        ? {
+            ...pricing,
+            therapyFeePaise: discountBreakdown.finalTherapyFeePaise,
+            therapyFeeInr: discountBreakdown.finalTherapyFeeInr,
+            originalTherapyFeePaise: discountBreakdown.originalTherapyFeePaise,
+            originalTherapyFeeInr: discountBreakdown.originalTherapyFeeInr,
+            therapyDiscountPaise: discountBreakdown.therapyDiscountPaise,
+            therapyDiscountInr: discountBreakdown.therapyDiscountInr,
+            therapyGstPaise: discountBreakdown.therapyGstPaise,
+            therapyGstInr: discountBreakdown.therapyGstInr,
+            totalPaise: discountBreakdown.finalPayablePaise,
+            totalInr: discountBreakdown.finalPayableInr,
+            subtotalPaise: discountBreakdown.finalTherapyFeePaise,
+            subtotalInr: discountBreakdown.finalTherapyFeeInr,
+            discountBreakdown,
+          }
+        : pricing;
 
       // 7. Generate Booking Reference and Expiry (15 minutes)
       const bookingReference = `IW-GUEST-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
@@ -964,7 +1139,7 @@ export class SessionBookingService {
           modality: input.modality || 'telehealth',
           booking_type: bookingType,
           booking_status: 'pending_payment',
-          amount_paise: pricing.totalPaise,
+          amount_paise: finalPayablePaise,
           currency: 'INR',
           payment_status: 'pending',
           expires_at: expiresAt,
@@ -974,7 +1149,8 @@ export class SessionBookingService {
             guest_phone: phoneNumber,
             client_notes: clientNotes,
             idempotency_key: idempotencyKey,
-            pricing,
+            pricing: finalPricingSnapshot,
+            ...(discountBreakdown ? { discount_breakdown: discountBreakdown } : {}),
             booking_source: 'relationship_link',
           },
         })
@@ -987,6 +1163,38 @@ export class SessionBookingService {
         err.code = 'BOOKING_CREATION_FAILED';
         err.status = 500;
         throw err;
+      }
+
+      let reservedRedemptionId: string | null = null;
+      if (appliedCampaign && discountBreakdown) {
+        try {
+          const reserved = await DiscountService.reserveRedemption({
+            campaign: appliedCampaign,
+            category: 'therapy',
+            userId,
+            guestPhone: phoneNumber,
+            guestEmail: email,
+            relationshipId,
+            bookingId: booking.id,
+            originalEligibleAmountPaise: discountBreakdown.originalTherapyFeePaise,
+            discountAmountPaise: discountBreakdown.therapyDiscountPaise,
+            finalEligibleAmountPaise: discountBreakdown.finalTherapyFeePaise,
+            platformFeePaise: discountBreakdown.platformFeePaise,
+            taxPaise: discountBreakdown.therapyGstPaise + discountBreakdown.platformFeeGstPaise,
+            finalPayablePaise: discountBreakdown.finalPayablePaise,
+            therapistEarningsBasisPaise: discountBreakdown.therapistEarningsBasisPaise,
+            platformRevenuePaise: discountBreakdown.platformRevenuePaise,
+            promotionalExpensePaise: discountBreakdown.promotionalExpensePaise,
+            expiresAt,
+          });
+          reservedRedemptionId = reserved?.id || null;
+        } catch (resErr) {
+          await supabase
+            .from('therapy_session_bookings')
+            .update({ booking_status: 'expired', cancellation_reason: 'PROMO_RESERVATION_FAILED' })
+            .eq('id', booking.id);
+          throw resErr;
+        }
       }
 
       // 9. Razorpay Order Creation
@@ -1002,7 +1210,7 @@ export class SessionBookingService {
       if (rzp) {
         try {
           const order = await rzp.orders.create({
-            amount: pricing.totalPaise,
+            amount: finalPayablePaise,
             currency: 'INR',
             receipt: bookingReference,
             notes: {
@@ -1010,11 +1218,18 @@ export class SessionBookingService {
               booking_id: booking.id,
               therapist_account_id: therapistAccountId,
               relationship_id: relationshipId,
+              ...(appliedCampaign ? { coupon_code: appliedCampaign.code || 'AUTO' } : {}),
             },
           });
           razorpayOrderId = order.id;
         } catch (rzpErr: any) {
           console.error('[SessionBookingService] Razorpay order creation failed for guest hold:', rzpErr);
+          if (reservedRedemptionId) {
+            await DiscountService.releaseReservation({
+              redemptionId: reservedRedemptionId,
+              reason: 'RAZORPAY_ORDER_FAILED',
+            });
+          }
           // Safely release/expire the hold immediately so slot is not blocked
           await supabase
             .from('therapy_session_bookings')
@@ -1032,6 +1247,10 @@ export class SessionBookingService {
         }
       }
 
+      if (reservedRedemptionId && razorpayOrderId) {
+        await DiscountService.attachRazorpayOrderId(reservedRedemptionId, razorpayOrderId);
+      }
+
       // 10. Update booking record with razorpay_order_id
       await supabase
         .from('therapy_session_bookings')
@@ -1047,7 +1266,7 @@ export class SessionBookingService {
         bookingId: booking.id,
         bookingReference,
         razorpayOrderId,
-        amountPaise: pricing.totalPaise,
+        amountPaise: finalPayablePaise,
         currency: 'INR',
         keyId: process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_key',
         expiresAt,
@@ -1057,10 +1276,14 @@ export class SessionBookingService {
           durationMinutes,
         },
         pricing: {
-          baseFee: pricing.subtotalInr,
-          gstAmount: pricing.gstPaise / 100,
-          totalAmount: pricing.totalInr,
-          therapyFee: pricing.therapyFeeInr,
+          baseFee: discountBreakdown ? discountBreakdown.finalTherapyFeeInr : pricing.subtotalInr,
+          gstAmount: (discountBreakdown ? (discountBreakdown.therapyGstPaise + discountBreakdown.platformFeeGstPaise) : pricing.gstPaise) / 100,
+          totalAmount: finalPayablePaise / 100,
+          therapyFee: discountBreakdown ? discountBreakdown.finalTherapyFeeInr : pricing.therapyFeeInr,
+          originalTherapyFee: discountBreakdown ? discountBreakdown.originalTherapyFeeInr : pricing.therapyFeeInr,
+          discountAmount: discountBreakdown ? discountBreakdown.therapyDiscountInr : 0,
+          couponCode: discountBreakdown?.couponCode || null,
+          campaignName: discountBreakdown?.campaignName || null,
           platformFee: pricing.platformFeeInr,
           isTherapyGstExempt: pricing.isTherapyGstExempt,
           platformFeeGst: pricing.platformFeeGstInr,
@@ -1380,6 +1603,17 @@ export class SessionBookingService {
         .select('*')
         .single();
 
+      // 9b. Confirm any reserved promotional discount redemption (idempotent)
+      try {
+        await DiscountService.confirmRedemption({
+          bookingId: booking.id,
+          razorpayOrderId: booking.razorpay_order_id || razorpayOrderId,
+          razorpayPaymentId,
+        });
+      } catch (promoErr) {
+        console.warn('[SessionBookingService] Notice confirming discount redemption:', promoErr);
+      }
+
       // 10. Record Therapist Earnings (Idempotent: checks DB before insert)
       try {
         const { data: therapistAccount } = await supabase
@@ -1388,7 +1622,11 @@ export class SessionBookingService {
           .eq('id', therapistAccountId)
           .single();
 
-        const gross = Number(therapistAccount?.per_session_fee) || 1500;
+        const discountInfo = booking.metadata?.discount_breakdown;
+        const gross =
+          discountInfo?.fundingSource === 'THERAPIST_FUNDED' && discountInfo?.therapistEarningsBasisPaise != null
+            ? discountInfo.therapistEarningsBasisPaise / 100
+            : Number(therapistAccount?.per_session_fee) || 1500;
         const commRate = Number(therapistAccount?.commission_rate) || 20;
 
         await TherapistPayoutService.recordEarningForAppointment({
@@ -1743,9 +1981,24 @@ export class SessionBookingService {
       .select('*')
       .single();
 
+    // 6b. Confirm any reserved promotional discount redemption (idempotent)
+    try {
+      await DiscountService.confirmRedemption({
+        bookingId: booking.id,
+        razorpayOrderId: booking.razorpay_order_id,
+        razorpayPaymentId,
+      });
+    } catch (promoErr) {
+      console.warn('[SessionBookingService] Notice confirming discount redemption:', promoErr);
+    }
+
     // 7. Register therapist earnings (enforcing single earning per appointment)
     try {
-      const gross = Number(therapistAccount?.per_session_fee) || 1500;
+      const discountInfo = booking.metadata?.discount_breakdown;
+      const gross =
+        discountInfo?.fundingSource === 'THERAPIST_FUNDED' && discountInfo?.therapistEarningsBasisPaise != null
+          ? discountInfo.therapistEarningsBasisPaise / 100
+          : Number(therapistAccount?.per_session_fee) || 1500;
       const commRate = Number(therapistAccount?.commission_rate) || 20;
 
       await TherapistPayoutService.recordEarningForAppointment({
@@ -2104,8 +2357,9 @@ export class SessionBookingService {
         const storedPricing = bkg?.metadata?.pricing;
 
         const sessionFeePaise =
-          storedPricing?.therapyFeePaise ||
-          storedPricing?.subtotalPaise ||
+          storedPricing?.discountBreakdown?.finalTherapyFeePaise ??
+          storedPricing?.therapyFeePaise ??
+          storedPricing?.subtotalPaise ??
           (totalPaidPaise - TherapyPricingConfig.PLATFORM_FEE_PAISE > 0
             ? totalPaidPaise - TherapyPricingConfig.PLATFORM_FEE_PAISE
             : totalPaidPaise);
@@ -2217,6 +2471,13 @@ export class SessionBookingService {
             updated_at: new Date().toISOString(),
           })
           .eq('id', appt.booking_id);
+
+        try {
+          await DiscountService.markRedemptionRefundedOrCancelled({
+            bookingId: appt.booking_id,
+            refunded: refundStatus === 'full',
+          });
+        } catch {}
       }
 
       // 5. Update appointment
