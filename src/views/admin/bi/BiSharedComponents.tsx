@@ -246,11 +246,12 @@ export function SimpleBarList({
   if (!items || items.length === 0) {
     return <p className="text-xs text-stone-400 py-4 text-center">{emptyText}</p>;
   }
-  const max = Math.max(1, ...items.map((i) => i.value));
+  const max = Math.max(1, ...items.map((i) => Number(i.value ?? 0)));
   return (
     <div className="space-y-2.5">
       {items.map((item, idx) => {
-        const pct = Math.round((item.value / max) * 100);
+        const val = Number(item.value ?? 0);
+        const pct = Math.round((val / max) * 100);
         return (
           <div key={idx} className="space-y-1">
             <div className="flex items-center justify-between text-xs gap-2">
@@ -259,7 +260,7 @@ export function SimpleBarList({
                 {item.sublabel && <span className="text-stone-400 font-normal ml-1.5">{item.sublabel}</span>}
               </span>
               <span className="font-semibold text-stone-700 shrink-0">
-                {item.value.toLocaleString('en-IN')} <span className="text-[10px] font-normal text-stone-400">{valueLabel}</span>
+                {val.toLocaleString('en-IN')} <span className="text-[10px] font-normal text-stone-400">{valueLabel}</span>
               </span>
             </div>
             <div className="h-1.5 w-full bg-stone-100 rounded-full overflow-hidden">

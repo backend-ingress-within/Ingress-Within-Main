@@ -134,6 +134,7 @@ export default function AnalyticsDashboardView() {
   const [customEnd, setCustomEnd] = useState<string>('');
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [autoLive, setAutoLive] = useState<boolean>(true);
 
   // Shared & section datasets
   const [ga4Status, setGa4Status] = useState<any>(null);
@@ -201,9 +202,9 @@ export default function AnalyticsDashboardView() {
   );
 
   const loadSectionData = useCallback(
-    async (tab: AnalyticsTab, forceRefresh = false) => {
+    async (tab: AnalyticsTab, forceRefresh = false, silent = false) => {
       if (range === 'custom' && (!customStart || !customEnd)) return;
-      setLoading(true);
+      if (!silent) setLoading(true);
       try {
         const qs = buildQueryParams();
         const tasks: Promise<void>[] = [];
@@ -276,15 +277,37 @@ export default function AnalyticsDashboardView() {
         await Promise.allSettled(tasks);
         setLastUpdated(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
     },
     [buildQueryParams, customEnd, customStart, loadGa4, range]
   );
 
   useEffect(() => {
-    loadSectionData(activeTab, false);
+    loadSectionData(activeTab, false, false);
   }, [activeTab, loadSectionData]);
+
+  // Auto-realtime background polling (no manual sync needed)
+  useEffect(() => {
+    if (!autoLive) return;
+    const intervalMs = activeTab === 'live' || activeTab === 'overview' ? 10_000 : 15_000;
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadSectionData(activeTab, true, true);
+      }
+    }, intervalMs);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadSectionData(activeTab, true, true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [activeTab, autoLive, loadSectionData]);
 
   return (
     <div className="space-y-5">
@@ -330,10 +353,29 @@ export default function AnalyticsDashboardView() {
               <option value="none">No Comparison</option>
             </select>
 
+            {/* Auto-Realtime Toggle */}
+            <button
+              type="button"
+              onClick={() => setAutoLive((v) => !v)}
+              title="Automatically streams fresh data every 10–15 seconds without manual sync"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
+                autoLive
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-white border-stone-200 text-stone-600'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  autoLive ? 'bg-emerald-500 animate-pulse' : 'bg-stone-300'
+                }`}
+              />
+              {autoLive ? 'Auto-Live' : 'Paused'}
+            </button>
+
             {/* Refresh Button */}
             <button
               type="button"
-              onClick={() => loadSectionData(activeTab, true)}
+              onClick={() => loadSectionData(activeTab, true, false)}
               disabled={loading}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#132A24] text-white text-xs font-medium hover:bg-[#1E3F36] cursor-pointer disabled:opacity-60"
             >

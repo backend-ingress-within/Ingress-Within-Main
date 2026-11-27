@@ -170,7 +170,7 @@ export class Ga4DataService {
   private static fetchImpl: typeof fetch = fetch;
   private static reportCache = new Map<string, { data: Ga4ReportResult; expiresAt: number }>();
   private static inFlight = new Map<string, Promise<Ga4ReportResult>>();
-  private static readonly CACHE_TTL_MS = 60 * 1000; // 60 seconds
+  private static readonly CACHE_TTL_MS = 10 * 1000; // 10 seconds for auto-realtime polling
   private static lastHealth = {
     historicalOk: null as boolean | null,
     realtimeOk: null as boolean | null,

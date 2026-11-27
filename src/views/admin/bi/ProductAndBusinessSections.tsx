@@ -53,11 +53,11 @@ export function ExecutiveOverviewSection({
   const pct = (cur: number, prevVal?: number | null) =>
     prev ? computeValidPctChange(cur, prevVal) : null;
 
-  const avgDuration = s.averageSessionDurationSeconds
-    ? `${Math.floor(s.averageSessionDurationSeconds / 60)}m ${Math.round(s.averageSessionDurationSeconds % 60)}s`
+  const avgDuration = s.avgSessionDurationSec
+    ? `${Math.floor(s.avgSessionDurationSec / 60)}m ${Math.round(s.avgSessionDurationSec % 60)}s`
     : '0s';
 
-  const engagementPct = `${Math.round((s.engagementRate || 0) * 1000) / 10}%`;
+  const engagementPct = `${s.engagementRate ?? 0}%`;
 
   return (
     <div className="space-y-6">
@@ -116,9 +116,9 @@ export function ExecutiveOverviewSection({
           />
           <KpiCard
             label="Views"
-            value={s.screenPageViews ?? 0}
-            previousValue={prev?.screenPageViews}
-            pctChange={pct(s.screenPageViews ?? 0, prev?.screenPageViews)}
+            value={s.views ?? 0}
+            previousValue={prev?.views}
+            pctChange={pct(s.views ?? 0, prev?.views)}
             source="GA4"
             tooltip="Total pageviews recorded across Ingress Within public and portal pages."
           />
@@ -226,7 +226,7 @@ export function ExecutiveOverviewSection({
             series={[
               { key: 'activeUsers', label: 'Active Users', color: '#132A24' },
               { key: 'sessions', label: 'Sessions', color: '#2D5A46' },
-              { key: 'screenPageViews', label: 'Views', color: '#0284C7' },
+              { key: 'views', label: 'Views', color: '#0284C7' },
             ]}
           />
         ) : (
@@ -259,7 +259,7 @@ export function ExecutiveOverviewSection({
             items={(ga4Data?.pages || []).slice(0, 6).map((p: any) => ({
               label: p.pagePath,
               sublabel: p.pageTitle,
-              value: p.screenPageViews,
+              value: p.views ?? 0,
             }))}
             valueLabel="views"
           />
