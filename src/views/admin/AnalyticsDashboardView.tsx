@@ -126,6 +126,42 @@ const RANGE_OPTIONS: Array<{ key: RangeKey; label: string }> = [
   { key: 'custom', label: 'Custom' },
 ];
 
+class SectionErrorBoundary extends React.Component<
+  { sectionKey: string; children: React.ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { sectionKey: string; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Unexpected rendering error' };
+  }
+  componentDidUpdate(prevProps: { sectionKey: string }) {
+    if (prevProps.sectionKey !== this.props.sectionKey && this.state.hasError) {
+      this.setState({ hasError: false, message: '' });
+    }
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-xs text-amber-950 space-y-2">
+          <div className="font-semibold">Unable to render this analytics section</div>
+          <p className="text-amber-800">{this.state.message}</p>
+          <button
+            type="button"
+            onClick={() => this.setState({ hasError: false, message: '' })}
+            className="px-3 py-1.5 rounded-lg bg-[#132A24] text-white font-medium cursor-pointer"
+          >
+            Retry Section
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function AnalyticsDashboardView() {
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('overview');
   const [range, setRange] = useState<RangeKey>('30d');
@@ -467,6 +503,7 @@ export default function AnalyticsDashboardView() {
         </aside>
 
         <main className="flex-1 min-w-0 w-full">
+          <SectionErrorBoundary sectionKey={activeTab}>
           {activeTab === 'overview' && (
             <ExecutiveOverviewSection
               ga4Data={ga4Report}
@@ -552,6 +589,7 @@ export default function AnalyticsDashboardView() {
               onStatusChanged={() => loadSectionData('data-quality', true)}
             />
           )}
+          </SectionErrorBoundary>
         </main>
       </div>
     </div>

@@ -321,7 +321,12 @@ export function AudienceUsersSection({
 }) {
   const s = ga4Data?.summary || {};
   const summary = usersData?.summary || {};
-  const roles = usersData?.roleBreakdown || [];
+  const rawRoles = usersData?.roleBreakdown;
+  const roles = Array.isArray(rawRoles)
+    ? rawRoles
+    : rawRoles && typeof rawRoles === 'object'
+    ? Object.entries(rawRoles).map(([role, count]) => ({ role, count: Number(count || 0) }))
+    : [];
   const paid = overviewData?.paid || {};
 
   return (
@@ -619,9 +624,12 @@ export function GrowthMarketingSection({
   ga4Data: any;
   growthData: any;
 }) {
-  const channels = ga4Data?.channels || [];
-  const cards = growthData?.growthCards || [];
-  const timeseries = growthData?.timeseries || [];
+  const channels = Array.isArray(ga4Data?.channels) ? ga4Data.channels : [];
+  const cards = Array.isArray(growthData?.growthCards) ? growthData.growthCards : [];
+  const timeseries = (Array.isArray(growthData?.timeseries) ? growthData.timeseries : []).map((t: any) => ({
+    ...t,
+    cumulativeUsers: t.cumulativeUsers ?? t.cumulative ?? 0,
+  }));
 
   return (
     <div className="space-y-6">
@@ -631,17 +639,21 @@ export function GrowthMarketingSection({
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {cards.map((c: any) => (
-          <KpiCard
-            key={c.period || c.label}
-            label={`${c.period || c.label} User Growth`}
-            value={`+${c.netIncrease ?? 0}`}
-            pctChange={c.growthRatePercent > 0 ? c.growthRatePercent : null}
-            source="Verified DB & Ledger"
-            tooltip={c.formula || 'Net account growth in the period.'}
-            subtext={`Total ${c.currentTotal ?? 0}`}
-          />
-        ))}
+        {cards.map((c: any) => {
+          const netVal = c.netGrowth ?? c.netIncrease ?? 0;
+          const pctVal = c.percentageGrowth ?? c.growthRatePercent ?? null;
+          return (
+            <KpiCard
+              key={c.period || c.label}
+              label={`${c.period || c.label} User Growth`}
+              value={`+${netVal}`}
+              pctChange={pctVal != null && pctVal > 0 ? pctVal : null}
+              source="Verified DB & Ledger"
+              tooltip={c.formula || 'Net account growth in the period.'}
+              subtext={`Total ${c.currentTotal ?? 0}`}
+            />
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
