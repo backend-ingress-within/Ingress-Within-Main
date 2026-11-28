@@ -10,6 +10,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const {
       code,
+      mode,
       category,
       therapistAccountId,
       bookingToken,
@@ -19,7 +20,8 @@ export async function POST(request: NextRequest) {
       guestEmail,
     } = body;
 
-    if (!code || typeof code !== 'string') {
+    const isAutoDiscovery = mode === 'auto' || !code || typeof code !== 'string' || !code.trim();
+    if (!isAutoDiscovery && typeof code !== 'string') {
       return NextResponse.json(
         { valid: false, message: 'Please enter a coupon code.' },
         { status: 400 }
@@ -66,9 +68,9 @@ export async function POST(request: NextRequest) {
 
       const authPricing = await SessionBookingService.getAuthoritativePricing(resolvedTherapistId);
 
-      const validation = await DiscountService.validateCampaign({
+      const validation = await DiscountService.resolveCheckoutDiscount({
         category: 'therapy',
-        code,
+        code: isAutoDiscovery ? undefined : code,
         eligibleAmountPaise: authPricing.therapyFeePaise,
         userId: resolvedUserId,
         guestPhone: resolvedPhone,
@@ -79,9 +81,10 @@ export async function POST(request: NextRequest) {
         therapyGstRate: authPricing.therapyGstRate,
       });
 
-      if (!validation.valid) {
+      if (!validation.valid || !validation.campaign) {
         return NextResponse.json({
           valid: false,
+          isAutomatic: false,
           reasonCode: validation.reasonCode,
           message: validation.message,
         });
@@ -89,16 +92,21 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json({
         valid: true,
+        isAutomatic: validation.isAutomatic,
+        manualPreserved: validation.manualPreserved,
+        autoLabel: validation.autoLabel || null,
+        betterAlternative: validation.betterAlternative || null,
         message: validation.message,
         remainingCustomerUses: validation.remainingCustomerUses,
         campaign: {
-          id: validation.campaign!.id,
-          name: validation.campaign!.name,
-          code: validation.campaign!.code,
-          discountType: validation.campaign!.discount_type,
-          discountPercentage: validation.campaign!.discount_percentage,
-          discountAmountPaise: validation.campaign!.discount_amount_paise,
-          customerDescription: validation.campaign!.customer_description,
+          id: validation.campaign.id,
+          name: validation.campaign.name,
+          code: validation.campaign.code,
+          isAutomatic: validation.campaign.is_automatic,
+          discountType: validation.campaign.discount_type,
+          discountPercentage: validation.campaign.discount_percentage,
+          discountAmountPaise: validation.campaign.discount_amount_paise,
+          customerDescription: validation.campaign.customer_description,
         },
         pricing: validation.therapyBreakdown,
       });
@@ -113,9 +121,9 @@ export async function POST(request: NextRequest) {
     }
 
     const product = await BillingService.getProductById(productId);
-    const validation = await DiscountService.validateCampaign({
+    const validation = await DiscountService.resolveCheckoutDiscount({
       category: 'self_help',
-      code,
+      code: isAutoDiscovery ? undefined : code,
       eligibleAmountPaise: product.price_inr,
       userId: authUser?.userId || null,
       productId: product.sku || product.id,
@@ -123,9 +131,10 @@ export async function POST(request: NextRequest) {
       selfHelpGstInclusive: true,
     });
 
-    if (!validation.valid) {
+    if (!validation.valid || !validation.campaign) {
       return NextResponse.json({
         valid: false,
+        isAutomatic: false,
         reasonCode: validation.reasonCode,
         message: validation.message,
       });
@@ -133,16 +142,21 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       valid: true,
+      isAutomatic: validation.isAutomatic,
+      manualPreserved: validation.manualPreserved,
+      autoLabel: validation.autoLabel || null,
+      betterAlternative: validation.betterAlternative || null,
       message: validation.message,
       remainingCustomerUses: validation.remainingCustomerUses,
       campaign: {
-        id: validation.campaign!.id,
-        name: validation.campaign!.name,
-        code: validation.campaign!.code,
-        discountType: validation.campaign!.discount_type,
-        discountPercentage: validation.campaign!.discount_percentage,
-        discountAmountPaise: validation.campaign!.discount_amount_paise,
-        customerDescription: validation.campaign!.customer_description,
+        id: validation.campaign.id,
+        name: validation.campaign.name,
+        code: validation.campaign.code,
+        isAutomatic: validation.campaign.is_automatic,
+        discountType: validation.campaign.discount_type,
+        discountPercentage: validation.campaign.discount_percentage,
+        discountAmountPaise: validation.campaign.discount_amount_paise,
+        customerDescription: validation.campaign.customer_description,
       },
       pricing: validation.selfHelpBreakdown,
     });

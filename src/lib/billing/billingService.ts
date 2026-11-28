@@ -414,24 +414,26 @@ export class BillingService {
     let discountBreakdown: DiscountedSelfHelpPricingBreakdown | null = null;
 
     const codeToValidate = couponCode ? DiscountService.normalizeCouponCode(couponCode) : '';
-    if (codeToValidate) {
-      const validation = await DiscountService.validateCampaign({
-        category: 'self_help',
-        code: codeToValidate,
-        eligibleAmountPaise: product.price_inr,
-        userId,
-        productId: product.sku || product.id,
-        selfHelpGstRate: product.gst_rate,
-        selfHelpGstInclusive: true,
-      });
-      if (!validation.valid || !validation.campaign || !validation.selfHelpBreakdown) {
-        const err: any = new Error(validation.message || 'Invalid coupon code.');
-        err.code = validation.reasonCode || 'INVALID_COUPON';
-        err.status = 400;
-        throw err;
-      }
-      appliedCampaign = validation.campaign;
-      discountBreakdown = validation.selfHelpBreakdown;
+    const resolvedDiscount = await DiscountService.resolveCheckoutDiscount({
+      category: 'self_help',
+      code: codeToValidate || undefined,
+      eligibleAmountPaise: product.price_inr,
+      userId,
+      productId: product.sku || product.id,
+      selfHelpGstRate: product.gst_rate,
+      selfHelpGstInclusive: true,
+    });
+
+    if (codeToValidate && (!resolvedDiscount.valid || !resolvedDiscount.campaign || !resolvedDiscount.selfHelpBreakdown)) {
+      const err: any = new Error(resolvedDiscount.message || 'Invalid coupon code.');
+      err.code = resolvedDiscount.reasonCode || 'INVALID_COUPON';
+      err.status = 400;
+      throw err;
+    }
+
+    if (resolvedDiscount.valid && resolvedDiscount.campaign && resolvedDiscount.selfHelpBreakdown) {
+      appliedCampaign = resolvedDiscount.campaign;
+      discountBreakdown = resolvedDiscount.selfHelpBreakdown;
       pricing = {
         subtotalPaise: discountBreakdown.subtotalPaise,
         gstPaise: discountBreakdown.gstPaise,

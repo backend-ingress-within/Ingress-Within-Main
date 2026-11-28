@@ -170,6 +170,39 @@ export default function TherapyBookingFlow({
         ? Math.round(authoritativePricing.totalPaise / 100)
         : therapyFee + therapyGst + platformFee));
 
+  const [manualCouponLocked, setManualCouponLocked] = useState(false);
+
+  const discoverAutoDiscount = React.useCallback(async () => {
+    if (!selectedTherapist?.id || manualCouponLocked) return;
+    try {
+      const res = await fetch('/api/discounts/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'auto',
+          category: 'therapy',
+          therapistAccountId: selectedTherapist.id,
+          sessionType: 'video',
+          guestEmail: clientEmail || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.valid) {
+        setAppliedCoupon(data);
+      } else {
+        setAppliedCoupon(null);
+      }
+    } catch {
+      // Non-fatal auto-discovery failure
+    }
+  }, [selectedTherapist?.id, clientEmail, manualCouponLocked]);
+
+  useEffect(() => {
+    if (!manualCouponLocked && selectedTherapist?.id) {
+      discoverAutoDiscount();
+    }
+  }, [discoverAutoDiscount, manualCouponLocked, selectedTherapist?.id]);
+
   const handleApplyCoupon = async () => {
     const trimmed = couponInput.trim().toUpperCase();
     if (!trimmed || !selectedTherapist?.id) {
@@ -192,10 +225,10 @@ export default function TherapyBookingFlow({
       });
       const data = await res.json();
       if (!res.ok || !data.valid) {
-        setAppliedCoupon(null);
         setCouponError(data.message || 'Invalid coupon code.');
         return;
       }
+      setManualCouponLocked(true);
       setAppliedCoupon(data);
       setCouponInput(data.campaign?.code || trimmed);
     } catch {
@@ -206,6 +239,7 @@ export default function TherapyBookingFlow({
   };
 
   const handleRemoveCoupon = () => {
+    setManualCouponLocked(false);
     setAppliedCoupon(null);
     setCouponInput('');
     setCouponError(null);
@@ -240,7 +274,7 @@ export default function TherapyBookingFlow({
           modality: 'telehealth',
           clientNotes: clientNotes || undefined,
           clientEmail: trimmedEmail,
-          couponCode: appliedCoupon?.campaign?.code || undefined,
+          couponCode: appliedCoupon?.isAutomatic ? undefined : (appliedCoupon?.campaign?.code || undefined),
         }),
       });
 
@@ -715,11 +749,11 @@ export default function TherapyBookingFlow({
                           setCouponInput(e.target.value.toUpperCase());
                           if (couponError) setCouponError(null);
                         }}
-                        disabled={Boolean(appliedCoupon) || isValidatingCoupon}
+                        disabled={Boolean(appliedCoupon && !appliedCoupon.isAutomatic) || isValidatingCoupon}
                         placeholder="Enter promo code"
                         className="flex-1 px-3 py-1.5 text-xs uppercase rounded-lg border border-gray-300 bg-white focus:outline-hidden focus:ring-1 focus:ring-emerald-700 disabled:bg-gray-100"
                       />
-                      {appliedCoupon ? (
+                      {appliedCoupon && !appliedCoupon.isAutomatic ? (
                         <button
                           type="button"
                           onClick={handleRemoveCoupon}
@@ -740,9 +774,29 @@ export default function TherapyBookingFlow({
                     </div>
                     {couponError && <p className="text-[11px] text-rose-600 font-medium">{couponError}</p>}
                     {appliedCoupon && (
-                      <p className="text-[11px] text-emerald-700 font-medium">
-                        {appliedCoupon.message} (Discount applies to session fee; ₹99 platform fee unchanged)
-                      </p>
+                      <div className="space-y-1">
+                        <p className="text-[11px] text-emerald-700 font-medium">
+                          {appliedCoupon.isAutomatic
+                            ? (appliedCoupon.autoLabel || appliedCoupon.message)
+                            : appliedCoupon.message}{' '}
+                          (Discount applies to session fee; ₹99 platform fee unchanged)
+                        </p>
+                        {appliedCoupon.betterAlternative && (
+                          <div className="text-[11px] bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 text-amber-900 flex items-center justify-between gap-2">
+                            <span>
+                              Auto-offer <strong>{appliedCoupon.betterAlternative.name}</strong> saves ₹
+                              {appliedCoupon.betterAlternative.savingsInr.toLocaleString('en-IN')}.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={handleRemoveCoupon}
+                              className="font-semibold underline text-amber-950 shrink-0 cursor-pointer"
+                            >
+                              Use Auto Offer
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
 

@@ -57,8 +57,41 @@ export default function GuestBookingView({ token }) {
   // Coupon / Promo Code
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [manualCouponLocked, setManualCouponLocked] = useState(false);
   const [couponError, setCouponError] = useState(null);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
+
+  const discoverAutoDiscount = React.useCallback(async () => {
+    if (!token || !bookingData || manualCouponLocked) return;
+    try {
+      const res = await fetch('/api/discounts/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'auto',
+          category: 'therapy',
+          bookingToken: token,
+          sessionType: 'video',
+          guestPhone: guestPhone.trim() || undefined,
+          guestEmail: guestEmail.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.valid) {
+        setAppliedCoupon(data);
+      } else {
+        setAppliedCoupon(null);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }, [token, bookingData, guestPhone, guestEmail, manualCouponLocked]);
+
+  useEffect(() => {
+    if (!manualCouponLocked && bookingData) {
+      discoverAutoDiscount();
+    }
+  }, [discoverAutoDiscount, manualCouponLocked, bookingData]);
 
   const handleApplyCoupon = async () => {
     const trimmed = couponInput.trim().toUpperCase();
@@ -83,10 +116,10 @@ export default function GuestBookingView({ token }) {
       });
       const data = await res.json();
       if (!res.ok || !data.valid) {
-        setAppliedCoupon(null);
         setCouponError(data.message || 'Invalid coupon code.');
         return;
       }
+      setManualCouponLocked(true);
       setAppliedCoupon(data);
       setCouponInput(data.campaign?.code || trimmed);
     } catch {
@@ -97,6 +130,7 @@ export default function GuestBookingView({ token }) {
   };
 
   const handleRemoveCoupon = () => {
+    setManualCouponLocked(false);
     setAppliedCoupon(null);
     setCouponInput('');
     setCouponError(null);
@@ -370,7 +404,7 @@ export default function GuestBookingView({ token }) {
           slotStart: selectedSlot.start,
           slotEnd: selectedSlot.end,
           clientNotes: clientNotes.trim() || null,
-          couponCode: appliedCoupon?.campaign?.code || null,
+          couponCode: appliedCoupon?.isAutomatic ? null : (appliedCoupon?.campaign?.code || null),
         }),
       });
 
@@ -963,11 +997,11 @@ export default function GuestBookingView({ token }) {
                                 setCouponInput(e.target.value.toUpperCase());
                                 if (couponError) setCouponError(null);
                               }}
-                              disabled={Boolean(appliedCoupon) || isValidatingCoupon || isSubmittingOrder}
+                              disabled={Boolean(appliedCoupon && !appliedCoupon.isAutomatic) || isValidatingCoupon || isSubmittingOrder}
                               placeholder="Enter promo code"
                               className="flex-1 px-3 py-2 text-xs uppercase rounded-xl border border-[#132A24]/15 bg-white focus:outline-hidden focus:ring-1 focus:ring-emerald-700 disabled:bg-gray-100"
                             />
-                            {appliedCoupon ? (
+                            {appliedCoupon && !appliedCoupon.isAutomatic ? (
                               <button
                                 type="button"
                                 onClick={handleRemoveCoupon}
@@ -991,15 +1025,33 @@ export default function GuestBookingView({ token }) {
                           {appliedCoupon && (
                             <div className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 space-y-1">
                               <div className="flex justify-between font-semibold">
-                                <span>{appliedCoupon.campaign?.name} ({appliedCoupon.campaign?.code})</span>
+                                <span>
+                                  {appliedCoupon.campaign?.name}
+                                  {appliedCoupon.isAutomatic ? ' (Auto Applied)' : appliedCoupon.campaign?.code ? ` (${appliedCoupon.campaign.code})` : ''}
+                                </span>
                                 <span>−₹{(appliedCoupon.pricing?.therapyDiscountInr || 0).toLocaleString('en-IN')}</span>
                               </div>
                               <div className="text-[10px] text-emerald-700">
-                                {appliedCoupon.message} (₹99 platform fee remains unchanged)
+                                {appliedCoupon.isAutomatic ? (appliedCoupon.autoLabel || appliedCoupon.message) : appliedCoupon.message} (₹99 platform fee remains unchanged)
                                 {appliedCoupon.remainingCustomerUses != null && (
                                   <span> &bull; {appliedCoupon.remainingCustomerUses} eligible {appliedCoupon.remainingCustomerUses === 1 ? 'use' : 'uses'} remaining</span>
                                 )}
                               </div>
+                              {appliedCoupon.betterAlternative && (
+                                <div className="pt-1 border-t border-emerald-200/80 flex items-center justify-between gap-2 text-[10px] text-amber-900">
+                                  <span>
+                                    Auto-offer <strong>{appliedCoupon.betterAlternative.name}</strong> saves ₹
+                                    {appliedCoupon.betterAlternative.savingsInr.toLocaleString('en-IN')}.
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={handleRemoveCoupon}
+                                    className="font-semibold underline text-amber-950 cursor-pointer"
+                                  >
+                                    Use Auto Offer
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>

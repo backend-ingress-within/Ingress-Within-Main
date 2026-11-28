@@ -626,49 +626,29 @@ export class SessionBookingService {
     let appliedCampaign: DiscountCampaign | null = null;
     let discountBreakdown: DiscountedTherapyPricingBreakdown | null = null;
 
-    let codeToValidate = params.couponCode ? DiscountService.normalizeCouponCode(params.couponCode) : '';
-    if (!codeToValidate) {
-      const autoCampaigns = await DiscountService.getAutomaticCampaigns('therapy');
-      for (const autoCamp of autoCampaigns) {
-        if (autoCamp.code) {
-          const autoCheck = await DiscountService.validateCampaign({
-            category: 'therapy',
-            code: autoCamp.code,
-            eligibleAmountPaise: pricing.therapyFeePaise,
-            userId,
-            guestEmail: params.clientEmail || null,
-            relationshipId,
-            sessionType: params.sessionType || 'video',
-            isTherapyGstExempt: pricing.isTherapyGstExempt,
-            therapyGstRate: pricing.therapyGstRate,
-          });
-          if (autoCheck.valid && autoCheck.campaign && autoCheck.therapyBreakdown) {
-            appliedCampaign = autoCheck.campaign;
-            discountBreakdown = autoCheck.therapyBreakdown;
-            break;
-          }
-        }
-      }
-    } else {
-      const validation = await DiscountService.validateCampaign({
-        category: 'therapy',
-        code: codeToValidate,
-        eligibleAmountPaise: pricing.therapyFeePaise,
-        userId,
-        guestEmail: params.clientEmail || null,
-        relationshipId,
-        sessionType: params.sessionType || 'video',
-        isTherapyGstExempt: pricing.isTherapyGstExempt,
-        therapyGstRate: pricing.therapyGstRate,
-      });
-      if (!validation.valid || !validation.campaign || !validation.therapyBreakdown) {
-        const err: any = new Error(validation.message || 'Invalid coupon code.');
-        err.code = validation.reasonCode || 'INVALID_COUPON';
-        err.status = 400;
-        throw err;
-      }
-      appliedCampaign = validation.campaign;
-      discountBreakdown = validation.therapyBreakdown;
+    const codeToValidate = params.couponCode ? DiscountService.normalizeCouponCode(params.couponCode) : '';
+    const resolvedDiscount = await DiscountService.resolveCheckoutDiscount({
+      category: 'therapy',
+      code: codeToValidate || undefined,
+      eligibleAmountPaise: pricing.therapyFeePaise,
+      userId,
+      guestEmail: params.clientEmail || null,
+      relationshipId,
+      sessionType: params.sessionType || 'video',
+      isTherapyGstExempt: pricing.isTherapyGstExempt,
+      therapyGstRate: pricing.therapyGstRate,
+    });
+
+    if (codeToValidate && (!resolvedDiscount.valid || !resolvedDiscount.campaign || !resolvedDiscount.therapyBreakdown)) {
+      const err: any = new Error(resolvedDiscount.message || 'Invalid coupon code.');
+      err.code = resolvedDiscount.reasonCode || 'INVALID_COUPON';
+      err.status = 400;
+      throw err;
+    }
+
+    if (resolvedDiscount.valid && resolvedDiscount.campaign && resolvedDiscount.therapyBreakdown) {
+      appliedCampaign = resolvedDiscount.campaign;
+      discountBreakdown = resolvedDiscount.therapyBreakdown;
     }
 
     const finalPayablePaise = discountBreakdown ? discountBreakdown.finalPayablePaise : pricing.totalPaise;
@@ -1054,50 +1034,29 @@ export class SessionBookingService {
       let discountBreakdown: DiscountedTherapyPricingBreakdown | null = null;
 
       const codeToValidate = input.couponCode ? DiscountService.normalizeCouponCode(input.couponCode) : '';
-      if (!codeToValidate) {
-        const autoCampaigns = await DiscountService.getAutomaticCampaigns('therapy');
-        for (const autoCamp of autoCampaigns) {
-          if (autoCamp.code) {
-            const autoCheck = await DiscountService.validateCampaign({
-              category: 'therapy',
-              code: autoCamp.code,
-              eligibleAmountPaise: pricing.therapyFeePaise,
-              userId,
-              guestPhone: phoneNumber,
-              guestEmail: email,
-              relationshipId,
-              sessionType: input.sessionType || 'video',
-              isTherapyGstExempt: pricing.isTherapyGstExempt,
-              therapyGstRate: pricing.therapyGstRate,
-            });
-            if (autoCheck.valid && autoCheck.campaign && autoCheck.therapyBreakdown) {
-              appliedCampaign = autoCheck.campaign;
-              discountBreakdown = autoCheck.therapyBreakdown;
-              break;
-            }
-          }
-        }
-      } else {
-        const validation = await DiscountService.validateCampaign({
-          category: 'therapy',
-          code: codeToValidate,
-          eligibleAmountPaise: pricing.therapyFeePaise,
-          userId,
-          guestPhone: phoneNumber,
-          guestEmail: email,
-          relationshipId,
-          sessionType: input.sessionType || 'video',
-          isTherapyGstExempt: pricing.isTherapyGstExempt,
-          therapyGstRate: pricing.therapyGstRate,
-        });
-        if (!validation.valid || !validation.campaign || !validation.therapyBreakdown) {
-          const err: any = new Error(validation.message || 'Invalid coupon code.');
-          err.code = validation.reasonCode || 'INVALID_COUPON';
-          err.status = 400;
-          throw err;
-        }
-        appliedCampaign = validation.campaign;
-        discountBreakdown = validation.therapyBreakdown;
+      const resolvedDiscount = await DiscountService.resolveCheckoutDiscount({
+        category: 'therapy',
+        code: codeToValidate || undefined,
+        eligibleAmountPaise: pricing.therapyFeePaise,
+        userId,
+        guestPhone: phoneNumber,
+        guestEmail: email,
+        relationshipId,
+        sessionType: input.sessionType || 'video',
+        isTherapyGstExempt: pricing.isTherapyGstExempt,
+        therapyGstRate: pricing.therapyGstRate,
+      });
+
+      if (codeToValidate && (!resolvedDiscount.valid || !resolvedDiscount.campaign || !resolvedDiscount.therapyBreakdown)) {
+        const err: any = new Error(resolvedDiscount.message || 'Invalid coupon code.');
+        err.code = resolvedDiscount.reasonCode || 'INVALID_COUPON';
+        err.status = 400;
+        throw err;
+      }
+
+      if (resolvedDiscount.valid && resolvedDiscount.campaign && resolvedDiscount.therapyBreakdown) {
+        appliedCampaign = resolvedDiscount.campaign;
+        discountBreakdown = resolvedDiscount.therapyBreakdown;
       }
 
       const finalPayablePaise = discountBreakdown ? discountBreakdown.finalPayablePaise : pricing.totalPaise;

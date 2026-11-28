@@ -36,6 +36,7 @@ const EMPTY_FORM = {
   category: 'therapy',
   status: 'draft',
   is_automatic: false,
+  priority: 100,
   discount_type: 'percentage',
   discount_percentage: 15,
   discount_amount_inr: 0,
@@ -77,6 +78,7 @@ export default function DiscountCodesView({ showToast }) {
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [autoFilter, setAutoFilter] = useState('all'); // 'all' | 'enabled' | 'disabled'
   const [sortBy, setSortBy] = useState('newest');
 
   // Create / Edit modal
@@ -117,6 +119,8 @@ export default function DiscountCodesView({ showToast }) {
       if (statusFilter !== 'all' && c.effective_status !== statusFilter && c.status !== statusFilter) {
         return false;
       }
+      if (autoFilter === 'enabled' && !c.is_automatic) return false;
+      if (autoFilter === 'disabled' && c.is_automatic) return false;
       if (search.trim()) {
         const q = search.trim().toLowerCase();
         const match =
@@ -137,7 +141,30 @@ export default function DiscountCodesView({ showToast }) {
       );
     }
     return [...list].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  }, [campaigns, section, statusFilter, search, sortBy]);
+  }, [campaigns, section, statusFilter, autoFilter, search, sortBy]);
+
+  const autoApplySummary = useMemo(() => {
+    const autoList = campaigns.filter(
+      (c) => (c.category === section || c.category === 'both') && c.is_automatic
+    );
+    const activeAuto = autoList.filter((c) => (c.effective_status || c.status) === 'active');
+    const totalAutoRedemptions = autoList.reduce((s, c) => s + Number(c.current_redemptions || 0), 0);
+    const hasUnlimited = autoList.some((c) => !c.max_total_redemptions);
+    const remainingAuto = autoList.reduce((s, c) => {
+      if (!c.max_total_redemptions) return s;
+      return s + Math.max(0, Number(c.max_total_redemptions) - Number(c.current_redemptions || 0));
+    }, 0);
+    const totalAutoGranted = autoList.reduce(
+      (s, c) => s + Number(c.total_discount_granted_paise || 0),
+      0
+    );
+    return {
+      activeCount: activeAuto.length,
+      totalAutoRedemptions,
+      remainingLabel: hasUnlimited && remainingAuto === 0 ? '∞' : hasUnlimited ? `${remainingAuto}+` : String(remainingAuto),
+      totalAutoGranted,
+    };
+  }, [campaigns, section]);
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -158,6 +185,7 @@ export default function DiscountCodesView({ showToast }) {
       category: c.category || section,
       status: c.status || 'draft',
       is_automatic: Boolean(c.is_automatic),
+      priority: c.priority ?? 100,
       discount_type: c.discount_type || 'percentage',
       discount_percentage: c.discount_percentage ?? 0,
       discount_amount_inr: c.discount_amount_paise ? c.discount_amount_paise / 100 : 0,
@@ -199,6 +227,7 @@ export default function DiscountCodesView({ showToast }) {
         category: form.category,
         status: form.status,
         is_automatic: form.is_automatic,
+        priority: form.priority !== '' ? Number(form.priority) : 100,
         discount_type: form.discount_type,
         discount_percentage: form.discount_type === 'percentage' ? Number(form.discount_percentage) || 0 : 0,
         discount_amount_paise:
@@ -245,6 +274,25 @@ export default function DiscountCodesView({ showToast }) {
       if (showToast) showToast(err.message, true);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleToggleAutoApply = async (campaign) => {
+    try {
+      const nextVal = !campaign.is_automatic;
+      const res = await fetch(`/api/admin/discounts/${campaign.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_automatic: nextVal }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'Failed to update Auto Apply');
+      if (showToast) {
+        showToast(`Auto Apply ${nextVal ? 'enabled' : 'disabled'} for ${campaign.name}.`);
+      }
+      await fetchCampaigns();
+    } catch (err) {
+      if (showToast) showToast(err.message, true);
     }
   };
 
@@ -368,7 +416,27 @@ export default function DiscountCodesView({ showToast }) {
         ))}
       </div>
 
-      {/* Search, Status Filter & Sort */}
+      {/* Auto-Apply Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { label: 'Active Auto-Apply Campaigns', value: autoApplySummary.activeCount, tone: 'text-emerald-700' },
+          { label: 'Total Automatic Redemptions', value: autoApplySummary.totalAutoRedemptions },
+          { label: 'Remaining Auto Redemptions', value: autoApplySummary.remainingLabel },
+          { label: 'Auto Discounts Granted', value: formatInrFromPaise(autoApplySummary.totalAutoGranted) },
+        ].map((card) => (
+          <div
+            key={card.label}
+            className="bg-emerald-50/50 border border-emerald-200/80 rounded-2xl p-4 space-y-1"
+          >
+            <div className="text-[11px] font-medium text-emerald-900/70">{card.label}</div>
+            <div className={`text-lg font-serif font-semibold ${card.tone || 'text-[#132A24]'}`}>
+              {card.value}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Search, Status Filter, Auto-Apply Filter & Sort */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white border border-[#132A24]/10 rounded-2xl p-4">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-[#132A24]/40 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -380,6 +448,15 @@ export default function DiscountCodesView({ showToast }) {
             className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[#132A24]/15 focus:outline-hidden focus:ring-1 focus:ring-[#4E7A66]"
           />
         </div>
+        <select
+          value={autoFilter}
+          onChange={(e) => setAutoFilter(e.target.value)}
+          className="px-3 py-2 text-xs rounded-xl border border-[#132A24]/15 bg-white"
+        >
+          <option value="all">Auto Apply: All</option>
+          <option value="enabled">Auto Apply: Enabled</option>
+          <option value="disabled">Auto Apply: Disabled</option>
+        </select>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
@@ -437,15 +514,22 @@ export default function DiscountCodesView({ showToast }) {
                     <tr key={c.id} className="hover:bg-[#FAFAF8]/60">
                       <td className="py-3.5 px-4">
                         <div className="font-semibold text-[#132A24]">{c.name}</div>
-                        <div className="flex items-center gap-2 mt-1">
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
                           <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-[#132A24]/5 text-[#132A24]">
                             {c.code || 'AUTO'}
                           </span>
-                          {c.is_automatic && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">
-                              Auto
-                            </span>
-                          )}
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+                              c.is_automatic
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {c.is_automatic ? 'Auto Apply: Enabled' : 'Auto Apply: Disabled'}
+                          </span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-600">
+                            Priority: {c.priority ?? 100}
+                          </span>
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
@@ -478,9 +562,13 @@ export default function DiscountCodesView({ showToast }) {
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="font-semibold text-[#132A24]">
-                          {c.current_redemptions || 0} redeemed
+                          {c.current_redemptions || 0}
+                          {c.max_total_redemptions ? ` / ${c.max_total_redemptions}` : ''} redeemed
                         </div>
                         <div className="text-[10px] text-[#132A24]/60">
+                          {c.max_total_redemptions
+                            ? `${Math.max(0, Number(c.max_total_redemptions) - Number(c.current_redemptions || 0))} remaining · `
+                            : '∞ remaining · '}
                           {formatInrFromPaise(c.total_discount_granted_paise)} granted
                         </div>
                       </td>
@@ -493,6 +581,18 @@ export default function DiscountCodesView({ showToast }) {
                             className="p-1.5 rounded-lg border border-[#132A24]/15 hover:bg-[#132A24]/5 cursor-pointer"
                           >
                             <BarChart3 className="w-3.5 h-3.5 text-[#132A24]" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAutoApply(c)}
+                            title={c.is_automatic ? 'Disable Auto Apply' : 'Enable Auto Apply'}
+                            className={`p-1.5 rounded-lg border cursor-pointer ${
+                              c.is_automatic
+                                ? 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100'
+                                : 'border-[#132A24]/15 hover:bg-[#132A24]/5'
+                            }`}
+                          >
+                            <Sparkles className={`w-3.5 h-3.5 ${c.is_automatic ? 'text-emerald-700' : 'text-[#132A24]/60'}`} />
                           </button>
                           <button
                             type="button"
@@ -767,23 +867,39 @@ export default function DiscountCodesView({ showToast }) {
                 />
               </div>
 
-              <div className="flex flex-wrap gap-4 pt-1">
-                <label className="inline-flex items-center gap-2 cursor-pointer">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                <div>
+                  <label className="block font-semibold text-[#132A24]/80 mb-1">
+                    Campaign Priority (lower = higher precedence on equal savings)
+                  </label>
                   <input
-                    type="checkbox"
-                    checked={form.is_automatic}
-                    onChange={(e) => setForm({ ...form, is_automatic: e.target.checked })}
+                    type="number"
+                    min="1"
+                    max="9999"
+                    value={form.priority}
+                    onChange={(e) => setForm({ ...form, priority: e.target.value })}
+                    placeholder="100"
+                    className="w-full px-3 py-2 rounded-xl border border-[#132A24]/15"
                   />
-                  <span>Automatic offer (no code needed)</span>
-                </label>
-                <label className="inline-flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={form.allow_stacking}
-                    onChange={(e) => setForm({ ...form, allow_stacking: e.target.checked })}
-                  />
-                  <span>Allow stacking with other promotions</span>
-                </label>
+                </div>
+                <div className="flex flex-wrap gap-4 pb-2">
+                  <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-[#132A24]">
+                    <input
+                      type="checkbox"
+                      checked={form.is_automatic}
+                      onChange={(e) => setForm({ ...form, is_automatic: e.target.checked })}
+                    />
+                    <span>Automatically Apply This Discount</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.allow_stacking}
+                      onChange={(e) => setForm({ ...form, allow_stacking: e.target.checked })}
+                    />
+                    <span>Allow stacking</span>
+                  </label>
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-4 border-t border-[#132A24]/10">

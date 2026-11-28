@@ -31,6 +31,7 @@ export interface DiscountCampaign {
   category: DiscountCategory;
   status: CampaignStatus;
   is_automatic: boolean;
+  priority?: number;
   discount_type: DiscountType;
   discount_percentage: number;
   discount_amount_paise: number;
@@ -114,6 +115,7 @@ export interface DiscountedSelfHelpPricingBreakdown {
 export interface ValidationContext {
   category: 'therapy' | 'self_help';
   code?: string | null;
+  campaignOverride?: DiscountCampaign | null;
   eligibleAmountPaise: number;
   userId?: string | null;
   guestPhone?: string | null;
@@ -159,8 +161,9 @@ export interface DiscountValidationResult {
 }
 
 export class DiscountService {
-  // In-process locks to prevent concurrent reservation race conditions
+  // In-process locks & per-campaign mutex queues to prevent concurrent reservation race conditions
   private static reservationLocks = new Set<string>();
+  private static campaignQueues = new Map<string, Promise<void>>();
 
   // In-memory store fallback for unit tests / offline DB mode
   private static inMemoryCampaigns = new Map<string, DiscountCampaign>();
@@ -469,6 +472,179 @@ export class DiscountService {
   }
 
   /**
+   * Evaluates all eligible Auto-Apply campaigns for the given checkout context
+   * and deterministically selects the single best customer discount:
+   *   1. Highest customer savings in integer paise.
+   *   2. Lowest priority number (e.g. 1 beats 100).
+   *   3. Earliest created_at, then campaign id.
+   * Never stacks multiple discounts.
+   */
+  public static async selectBestAutomaticDiscount(
+    ctx: Omit<ValidationContext, 'code' | 'campaignOverride'>
+  ): Promise<
+    | (DiscountValidationResult & {
+        isAutomatic: true;
+        savingsPaise: number;
+        autoLabel: string;
+      })
+    | null
+  > {
+    const candidates = await this.getAutomaticCampaigns(ctx.category);
+    if (!candidates.length) return null;
+
+    const eligible: Array<{
+      validation: DiscountValidationResult;
+      savingsPaise: number;
+      priority: number;
+      createdAtMs: number;
+      id: string;
+    }> = [];
+
+    for (const camp of candidates) {
+      const validation = await this.validateCampaign({
+        ...ctx,
+        code: camp.code || undefined,
+        campaignOverride: camp,
+      });
+      if (!validation.valid || !validation.campaign) continue;
+
+      const savingsPaise =
+        ctx.category === 'therapy'
+          ? validation.therapyBreakdown?.therapyDiscountPaise || 0
+          : validation.selfHelpBreakdown?.discountPaise || 0;
+
+      if (savingsPaise <= 0) continue;
+
+      eligible.push({
+        validation,
+        savingsPaise,
+        priority: Number(camp.priority ?? 100),
+        createdAtMs: new Date(camp.created_at || 0).getTime() || 0,
+        id: camp.id,
+      });
+    }
+
+    if (!eligible.length) return null;
+
+    eligible.sort((a, b) => {
+      if (b.savingsPaise !== a.savingsPaise) return b.savingsPaise - a.savingsPaise;
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      if (a.createdAtMs !== b.createdAtMs) return a.createdAtMs - b.createdAtMs;
+      return a.id.localeCompare(b.id);
+    });
+
+    const best = eligible[0];
+    const savedInr = Math.round(best.savingsPaise / 100);
+    const campName = best.validation.campaign!.name;
+
+    return {
+      ...best.validation,
+      isAutomatic: true,
+      savingsPaise: best.savingsPaise,
+      autoLabel: `${campName} automatically applied — You saved ₹${savedInr.toLocaleString('en-IN')}.`,
+    };
+  }
+
+  /**
+   * Resolves checkout discount respecting manual-vs-auto fairness:
+   * - If a manual coupon code is supplied, validates & preserves it (never silently replaced),
+   *   and also surfaces `betterAlternative` if an auto-apply discount saves strictly more.
+   * - If no manual coupon is supplied, selects the single best eligible auto-apply discount.
+   */
+  public static async resolveCheckoutDiscount(ctx: ValidationContext): Promise<{
+    valid: boolean;
+    isAutomatic: boolean;
+    manualPreserved: boolean;
+    campaign?: DiscountCampaign;
+    therapyBreakdown?: DiscountedTherapyPricingBreakdown;
+    selfHelpBreakdown?: DiscountedSelfHelpPricingBreakdown;
+    remainingCustomerUses?: number | null;
+    autoLabel?: string;
+    reasonCode?: string;
+    message?: string;
+    betterAlternative?: {
+      campaignId: string;
+      name: string;
+      code: string | null;
+      savingsPaise: number;
+      savingsInr: number;
+      autoLabel: string;
+    } | null;
+  }> {
+    const manualCode = this.normalizeCouponCode(ctx.code);
+
+    if (manualCode) {
+      const manualResult = await this.validateCampaign({ ...ctx, code: manualCode });
+      if (!manualResult.valid || !manualResult.campaign) {
+        return {
+          valid: false,
+          isAutomatic: false,
+          manualPreserved: false,
+          reasonCode: manualResult.reasonCode,
+          message: manualResult.message,
+        };
+      }
+
+      const manualSavings =
+        ctx.category === 'therapy'
+          ? manualResult.therapyBreakdown?.therapyDiscountPaise || 0
+          : manualResult.selfHelpBreakdown?.discountPaise || 0;
+
+      const bestAuto = await this.selectBestAutomaticDiscount(ctx);
+      const betterAlternative =
+        bestAuto &&
+        bestAuto.campaign &&
+        bestAuto.campaign.id !== manualResult.campaign.id &&
+        bestAuto.savingsPaise > manualSavings
+          ? {
+              campaignId: bestAuto.campaign.id,
+              name: bestAuto.campaign.name,
+              code: bestAuto.campaign.code,
+              savingsPaise: bestAuto.savingsPaise,
+              savingsInr: Math.round(bestAuto.savingsPaise / 100),
+              autoLabel: bestAuto.autoLabel,
+            }
+          : null;
+
+      return {
+        valid: true,
+        isAutomatic: false,
+        manualPreserved: true,
+        campaign: manualResult.campaign,
+        therapyBreakdown: manualResult.therapyBreakdown,
+        selfHelpBreakdown: manualResult.selfHelpBreakdown,
+        remainingCustomerUses: manualResult.remainingCustomerUses,
+        message: manualResult.message,
+        betterAlternative,
+      };
+    }
+
+    const autoBest = await this.selectBestAutomaticDiscount(ctx);
+    if (!autoBest || !autoBest.campaign) {
+      return {
+        valid: false,
+        isAutomatic: false,
+        manualPreserved: false,
+        reasonCode: 'NO_AUTO_DISCOUNT',
+        message: 'No automatic discount eligible for this checkout.',
+      };
+    }
+
+    return {
+      valid: true,
+      isAutomatic: true,
+      manualPreserved: false,
+      campaign: autoBest.campaign,
+      therapyBreakdown: autoBest.therapyBreakdown,
+      selfHelpBreakdown: autoBest.selfHelpBreakdown,
+      remainingCustomerUses: autoBest.remainingCustomerUses,
+      autoLabel: autoBest.autoLabel,
+      message: autoBest.autoLabel,
+      betterAlternative: null,
+    };
+  }
+
+  /**
    * Counts active/reserved/redeemed usages for a campaign and customer.
    */
   private static async getUsageCounts(params: {
@@ -619,15 +795,18 @@ export class DiscountService {
     const now = ctx.now || new Date();
     const code = this.normalizeCouponCode(ctx.code);
 
-    if (!code) {
-      return {
-        valid: false,
-        reasonCode: 'INVALID_CODE',
-        message: 'Please enter a valid promo code.',
-      };
+    let campaign: DiscountCampaign | null = ctx.campaignOverride || null;
+    if (!campaign) {
+      if (!code) {
+        return {
+          valid: false,
+          reasonCode: 'INVALID_CODE',
+          message: 'Please enter a valid promo code.',
+        };
+      }
+      campaign = await this.getCampaignByCode(code);
     }
 
-    const campaign = await this.getCampaignByCode(code);
     if (!campaign) {
       return {
         valid: false,
@@ -912,7 +1091,15 @@ export class DiscountService {
     }
 
     this.reservationLocks.add(lockKey);
+    const prevQueue = this.campaignQueues.get(params.campaign.id) || Promise.resolve();
+    let releaseQueue!: () => void;
+    const nextQueue = new Promise<void>((resolve) => {
+      releaseQueue = resolve;
+    });
+    this.campaignQueues.set(params.campaign.id, prevQueue.then(() => nextQueue));
+
     try {
+      await prevQueue;
       const now = new Date();
       const usage = await this.getUsageCounts({
         campaignId: params.campaign.id,
@@ -997,6 +1184,44 @@ export class DiscountService {
         return record;
       }
 
+      // Attempt atomic PostgreSQL row-locked reservation RPC first
+      const { data: rpcData, error: rpcError } = await supabase.rpc('reserve_discount_redemption_atomic', {
+        p_campaign_id: params.campaign.id,
+        p_coupon_code: record.coupon_code,
+        p_category: params.category,
+        p_customer_key: customerKey,
+        p_user_id: params.userId || null,
+        p_guest_phone: params.guestPhone || null,
+        p_guest_email: record.guest_email,
+        p_relationship_id: params.relationshipId || null,
+        p_booking_id: params.bookingId || null,
+        p_order_id: params.orderId || null,
+        p_razorpay_order_id: params.razorpayOrderId || null,
+        p_original_eligible_amount_paise: params.originalEligibleAmountPaise,
+        p_discount_amount_paise: params.discountAmountPaise,
+        p_final_eligible_amount_paise: params.finalEligibleAmountPaise,
+        p_platform_fee_paise: params.platformFeePaise,
+        p_tax_paise: params.taxPaise,
+        p_final_payable_paise: params.finalPayablePaise,
+        p_funding_source: params.campaign.funding_source,
+        p_therapist_earnings_basis_paise: record.therapist_earnings_basis_paise,
+        p_platform_revenue_paise: record.platform_revenue_paise,
+        p_promotional_expense_paise: record.promotional_expense_paise,
+        p_expires_at: params.expiresAt,
+        p_metadata: params.metadata || {},
+      });
+
+      if (!rpcError && rpcData) {
+        if (!rpcData.ok) {
+          const err: any = new Error(rpcData.message || 'Unable to reserve promotional discount.');
+          err.code = rpcData.code || 'PROMO_RESERVE_FAILED';
+          err.status = 409;
+          throw err;
+        }
+        return { ...record, id: rpcData.redemption_id };
+      }
+
+      // Fallback if migration 005 RPC is not yet applied
       const { data, error } = await supabase
         .from('discount_redemptions')
         .insert(record)
@@ -1016,6 +1241,7 @@ export class DiscountService {
 
       return data;
     } finally {
+      releaseQueue();
       this.reservationLocks.delete(lockKey);
     }
   }
@@ -1328,6 +1554,10 @@ export class DiscountService {
       category: input.category as DiscountCategory,
       status,
       is_automatic: Boolean(input.is_automatic),
+      priority:
+        input.priority != null && Number.isFinite(Number(input.priority))
+          ? Math.round(Number(input.priority))
+          : 100,
       discount_type: input.discount_type || 'percentage',
       discount_percentage: Number(input.discount_percentage) || 0,
       discount_amount_paise: Math.max(0, Math.round(Number(input.discount_amount_paise) || 0)),
@@ -1440,6 +1670,13 @@ export class DiscountService {
     const patch: any = {
       ...updates,
       code: nextCode || null,
+      ...(updates.priority !== undefined
+        ? {
+            priority: Number.isFinite(Number(updates.priority))
+              ? Math.round(Number(updates.priority))
+              : 100,
+          }
+        : {}),
       apply_to_platform_fee: false, // Mandatory ₹99 protection
       updated_by: actor.adminId,
       updated_at: nowIso,
