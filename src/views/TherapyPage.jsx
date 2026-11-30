@@ -3844,16 +3844,34 @@ export default function TherapyPage({ user, profile, onSignOut }) {
   };
 
   const dashboard = () => {
-    if (typeof window !== 'undefined' && window.navigateTo) {
-      if (user?.is_therapy_client) {
-        window.navigateTo('/therapy');
-      } else if (user) {
-        window.navigateTo('/dashboard');
-      } else {
-        window.navigateTo('/');
-      }
-    } else if (typeof window !== 'undefined') {
-      window.history.back();
+    if (typeof window === 'undefined') return;
+
+    if (user?.is_therapy_client) {
+      if (window.navigateTo) window.navigateTo('/therapy');
+      else window.location.href = '/therapy';
+      return;
+    }
+
+    if (user) {
+      if (window.navigateTo) window.navigateTo('/dashboard');
+      else window.location.href = '/dashboard';
+      return;
+    }
+
+    // When on therapy.<domain> (e.g. therapy.ingresswithin.com), "/" rewrites to /therapy.
+    // Send visitors clicking "Home" back to the main root domain.
+    const host = window.location.hostname || '';
+    if (/^therapy\./i.test(host)) {
+      const rootHost = host.replace(/^therapy\./i, '');
+      const port = window.location.port ? `:${window.location.port}` : '';
+      window.location.href = `${window.location.protocol}//${rootHost}${port}/`;
+      return;
+    }
+
+    if (window.navigateTo) {
+      window.navigateTo('/');
+    } else {
+      window.location.href = '/';
     }
   };
 
