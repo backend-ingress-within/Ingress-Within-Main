@@ -18,9 +18,13 @@ import {
   Calendar,
   X,
   Send,
+  PhoneCall,
 } from 'lucide-react';
+import CallAssistedIntakeHub from '../../components/admin/intake/CallAssistedIntakeHub';
 
 export default function ManualMatchingReviewsView({ showToast }) {
+  const [workspaceMode, setWorkspaceMode] = useState('reviews'); // 'reviews' | 'call-intake'
+  const [autoOpenLauncher, setAutoOpenLauncher] = useState(false);
   const [loading, setLoading] = useState(true);
   const [reviews, setReviews] = useState([]);
   const [counts, setCounts] = useState({
@@ -185,16 +189,70 @@ export default function ManualMatchingReviewsView({ showToast }) {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <button
+            type="button"
+            onClick={() => {
+              setAutoOpenLauncher(true);
+              setWorkspaceMode('call-intake');
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#132A24] hover:bg-[#1E3F36] text-white text-xs font-semibold transition-all cursor-pointer shadow-2xs"
+          >
+            <PhoneCall size={13} />
+            <span>Start Intro Call / Complete Matching Intake</span>
+          </button>
+          <button
+            type="button"
+            onClick={fetchReviews}
+            disabled={loading}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-primary/20 hover:border-accent text-primary hover:bg-primary/5 text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer shadow-2xs"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      {/* WORKSPACE MODE SWITCHER */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#132A24]/10 pb-3">
         <button
           type="button"
-          onClick={fetchReviews}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-primary/20 hover:border-accent text-primary hover:bg-primary/5 text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer shadow-2xs self-start"
+          onClick={() => setWorkspaceMode('reviews')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+            workspaceMode === 'reviews'
+              ? 'bg-[#132A24] text-white'
+              : 'bg-white border border-[#132A24]/15 text-[#132A24]/70 hover:text-[#132A24]'
+          }`}
         >
-          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-          <span>Refresh</span>
+          Manual Therapist Matching Queue
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setAutoOpenLauncher(false);
+            setWorkspaceMode('call-intake');
+          }}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+            workspaceMode === 'call-intake'
+              ? 'bg-[#132A24] text-white'
+              : 'bg-white border border-[#132A24]/15 text-[#132A24]/70 hover:text-[#132A24]'
+          }`}
+        >
+          Intro Calls &amp; Intake Cases
         </button>
       </div>
+
+      {workspaceMode === 'call-intake' ? (
+        <CallAssistedIntakeHub
+          autoOpenLauncher={autoOpenLauncher}
+          showToast={showToast}
+          onForwardedToMatching={() => {
+            setWorkspaceMode('reviews');
+            fetchReviews();
+          }}
+        />
+      ) : (
+        <>
 
       {/* METRICS ROW */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -589,6 +647,8 @@ export default function ManualMatchingReviewsView({ showToast }) {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );
