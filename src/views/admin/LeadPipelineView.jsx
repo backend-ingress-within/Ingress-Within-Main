@@ -473,6 +473,7 @@ export default function LeadPipelineView({ showToast }) {
     return (
       <CallIntakeSharedForm
         initialCase={activeIntakeCase}
+        fullScreenOverlay
         onExitWithoutFinish={() => setActiveIntakeCase(null)}
         onFinished={(saved) => {
           setActiveIntakeCase(null);

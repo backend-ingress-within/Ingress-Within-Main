@@ -20,6 +20,9 @@ import {
  */
 export default function CallIntakeSharedForm({
   initialCase,
+  saveEndpoint,
+  fullScreenOverlay = false,
+  isClientSelfFill = false,
   onFinished,
   onExitWithoutFinish,
 }) {
@@ -118,7 +121,8 @@ export default function CallIntakeSharedForm({
   const persistProgress = async (nextIdx, statusOverride) => {
     const nextStepName = STEP_ORDER[nextIdx];
     const pruned = pruneHiddenAnswers(answers);
-    const res = await fetch(`/api/admin/intake-cases/${initialCase.id}`, {
+    const endpoint = saveEndpoint || `/api/admin/intake-cases/${initialCase.id}`;
+    const res = await fetch(endpoint, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -178,8 +182,12 @@ export default function CallIntakeSharedForm({
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const wrapperClass = fullScreenOverlay
+    ? 'fixed inset-0 z-50 bg-[#FAF8F5] text-[#132A24] overflow-y-auto flex flex-col'
+    : 'min-h-[80vh] bg-[#FAF8F5] text-[#132A24] rounded-2xl border border-[#132A24]/10 flex flex-col';
+
   return (
-    <div className="min-h-[80vh] bg-[#FAF8F5] text-[#132A24] rounded-2xl border border-[#132A24]/10 flex flex-col">
+    <div className={wrapperClass}>
       {/* Shared-Screen Header (Clean, client-safe) */}
       <div className="sticky top-0 z-10 bg-[#FAF8F5]/95 backdrop-blur-xs border-b border-[#132A24]/10 px-4 sm:px-6 py-4 rounded-t-2xl">
         <div className="max-w-2xl mx-auto space-y-2.5">
@@ -484,13 +492,15 @@ export default function CallIntakeSharedForm({
                 </div>
               )}
 
-              <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 text-xs text-emerald-950 flex items-start gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                <span>
-                  Click <strong>Complete Call &amp; Open Staff Review</strong> below after ending screen-sharing to
-                  record call notes and proceed to manual therapist matching.
-                </span>
-              </div>
+              {!isClientSelfFill && (
+                <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 text-xs text-emerald-950 flex items-start gap-2.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                  <span>
+                    Click <strong>Complete Call &amp; Open Staff Review</strong> below after ending screen-sharing to
+                    record call notes and proceed to manual therapist matching.
+                  </span>
+                </div>
+              )}
             </div>
           )}
 
@@ -526,7 +536,7 @@ export default function CallIntakeSharedForm({
               className="flex-1 sm:flex-initial px-6 py-2.5 rounded-full bg-[#132A24] hover:bg-[#1E3F36] text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-              Complete Call &amp; Open Staff Review
+              {isClientSelfFill ? 'Submit Intake Form' : 'Complete Call & Open Staff Review'}
             </button>
           ) : (
             <button
