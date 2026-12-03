@@ -384,7 +384,7 @@ export default function AdminDashboardShell({ admin, onLogout, initialTab = 'ove
     { id: 'therapist-overview', label: 'Therapist Overview', icon: Stethoscope },
     { id: 'applications', label: 'Application Queue', icon: FileText, badge: overviewMetrics?.pendingApplications },
     { id: 'therapy-relationships', label: 'Therapy Relationships', icon: HeartHandshake },
-    { id: 'matching-reviews', label: 'Matching Reviews', icon: ClipboardList },
+    { id: 'matching-reviews', label: 'Matching & Intro Calls', icon: ClipboardList },
     { id: 'leads', label: 'Lead Pipeline & Drop-offs', icon: TrendingUp },
     { id: 'clients', label: 'Client Directory', icon: User },
     { id: 'sessions', label: 'Clinical Sessions', icon: Calendar },

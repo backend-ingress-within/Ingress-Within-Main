@@ -30,6 +30,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { citiesMatch } from '../../lib/therapy/cityUtils';
+import CallIntakeSharedForm from '../../components/admin/intake/CallIntakeSharedForm';
+import CareTeamCaseReview from '../../components/admin/intake/CareTeamCaseReview';
 
 export default function LeadPipelineView({ showToast }) {
   const [loading, setLoading] = useState(true);
@@ -56,6 +58,41 @@ export default function LeadPipelineView({ showToast }) {
   const [isMatching, setIsMatching] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCredentials, setCopiedCredentials] = useState(false);
+
+  // Call-assisted intake states
+  const [activeIntakeCase, setActiveIntakeCase] = useState(null);
+  const [reviewIntakeCaseId, setReviewIntakeCaseId] = useState(null);
+  const [startingIntakeCall, setStartingIntakeCall] = useState(false);
+
+  const handleStartIntroCallForLead = async (lead) => {
+    if (!lead || startingIntakeCall) return;
+    setStartingIntakeCall(true);
+    try {
+      const res = await fetch('/api/admin/intake-cases', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          lead.user_id
+            ? { clientUserId: lead.user_id }
+            : {
+                prospectiveName: lead.full_name || null,
+                prospectiveEmail: lead.email || null,
+                prospectivePhone: lead.phone_number || null,
+              }
+        ),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error?.message || 'Unable to start intro call intake.');
+      }
+      setSelectedLead(null);
+      setActiveIntakeCase(data.caseRecord);
+    } catch (err) {
+      if (showToast) showToast(err.message || 'Unable to start intro call intake.', 'error');
+    } finally {
+      setStartingIntakeCall(false);
+    }
+  };
 
   // Deletion states
   const [deletingId, setDeletingId] = useState(null);
@@ -432,6 +469,37 @@ export default function LeadPipelineView({ showToast }) {
     return `https://wa.me/${digits}?text=${greeting}`;
   };
 
+  if (activeIntakeCase) {
+    return (
+      <CallIntakeSharedForm
+        initialCase={activeIntakeCase}
+        onExitWithoutFinish={() => setActiveIntakeCase(null)}
+        onFinished={(saved) => {
+          setActiveIntakeCase(null);
+          setReviewIntakeCaseId(saved.id);
+        }}
+      />
+    );
+  }
+
+  if (reviewIntakeCaseId) {
+    return (
+      <CareTeamCaseReview
+        caseId={reviewIntakeCaseId}
+        showToast={showToast}
+        onBackToQueue={() => setReviewIntakeCaseId(null)}
+        onResumeForm={(c) => {
+          setReviewIntakeCaseId(null);
+          setActiveIntakeCase(c);
+        }}
+        onForwardedToMatching={() => {
+          setReviewIntakeCaseId(null);
+          fetchLeads();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header Info Banner */}
@@ -736,6 +804,18 @@ export default function LeadPipelineView({ showToast }) {
                             </button>
                           )}
 
+                          {/* Start Call-Assisted Intake Form */}
+                          <button
+                            type="button"
+                            disabled={startingIntakeCall}
+                            onClick={() => handleStartIntroCallForLead(lead)}
+                            className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-white bg-[#132A24] hover:bg-[#1E3F36] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                            title="Start Intro Call / Complete Matching Intake"
+                          >
+                            <PhoneCall className="w-3.5 h-3.5" />
+                            <span>Intro Call</span>
+                          </button>
+
                           {/* Manually match client & therapist */}
                           <button
                             onClick={() => handleOpenLead(lead)}
@@ -824,6 +904,15 @@ export default function LeadPipelineView({ showToast }) {
                   <Phone className="w-3.5 h-3.5" />
                   Call
                 </a>
+                <button
+                  type="button"
+                  disabled={startingIntakeCall}
+                  onClick={() => handleStartIntroCallForLead(selectedLead)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#132A24] hover:bg-[#1E3F36] rounded-lg cursor-pointer disabled:opacity-50"
+                >
+                  <PhoneCall className="w-3.5 h-3.5" />
+                  {startingIntakeCall ? 'Starting...' : 'Start Intro Call Form'}
+                </button>
               </div>
             </div>
 
