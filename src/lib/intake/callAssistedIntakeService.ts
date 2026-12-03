@@ -52,7 +52,6 @@ export interface IntakeCaseRecord {
   id: string;
   client_user_id: string | null;
   prospective_client_key: string | null;
-  client_access_token?: string | null;
   manual_matching_review_id: string | null;
   status: 'in_progress' | 'form_done';
   step: number;
@@ -295,12 +294,10 @@ export class CallAssistedIntakeService {
 
     const derived = computeIntakeDerived(initialAnswers);
     const id = crypto.randomUUID();
-    const clientAccessToken = crypto.randomBytes(24).toString('hex');
     const record: IntakeCaseRecord = {
       id,
       client_user_id: resolvedClientUserId,
       prospective_client_key: prospectiveKey,
-      client_access_token: clientAccessToken,
       manual_matching_review_id: null,
       status: 'in_progress',
       step: 0,
@@ -923,98 +920,6 @@ export class CallAssistedIntakeService {
       caseId: c.id,
       manualMatchingReviewId: reviewPayload.id,
       referenceId: reviewPayload.reference_id,
-    };
-  }
-
-  /**
-   * Client self-fill lookup by opaque token.
-   * Strictly returns ONLY client-facing state (never derived safety tiers, notes, or staff metadata).
-   */
-  public static async getCaseForClientToken(token: string) {
-    const clean = (token || '').trim();
-    if (!clean || clean.length < 16) return null;
-
-    let rec: IntakeCaseRecord | null = null;
-    if (this.useInMemoryStore) {
-      rec = Array.from(this.memCases.values()).find((c) => c.client_access_token === clean) || null;
-    } else {
-      const { data } = await supabase
-        .from('intake_cases')
-        .select('id, status, step, step_name, consent, answers')
-        .eq('client_access_token', clean)
-        .maybeSingle();
-      rec = (data as IntakeCaseRecord) || null;
-    }
-    if (!rec) return null;
-
-    return {
-      id: rec.id,
-      status: rec.status,
-      step: rec.step,
-      step_name: rec.step_name,
-      consent: {
-        adult: Boolean(rec.consent?.adult),
-        truthful: Boolean(rec.consent?.truthful),
-        research: Boolean(rec.consent?.research),
-      },
-      answers: rec.answers || {},
-    };
-  }
-
-  /**
-   * Client self-fill save/submit by opaque token.
-   */
-  public static async saveClientTokenProgress(
-    token: string,
-    input: {
-      status?: 'in_progress' | 'form_done';
-      stepName?: IntakeStepName;
-      step?: number;
-      consent?: { adult?: boolean; truthful?: boolean; research?: boolean };
-      answers?: Record<string, any>;
-    }
-  ) {
-    const clean = (token || '').trim();
-    if (!clean || clean.length < 16) {
-      const err: any = new Error('Invalid intake link.');
-      err.status = 404;
-      throw err;
-    }
-
-    let existing: IntakeCaseRecord | null = null;
-    if (this.useInMemoryStore) {
-      existing = Array.from(this.memCases.values()).find((c) => c.client_access_token === clean) || null;
-    } else {
-      const { data } = await supabase
-        .from('intake_cases')
-        .select('*')
-        .eq('client_access_token', clean)
-        .maybeSingle();
-      existing = (data as IntakeCaseRecord) || null;
-    }
-
-    if (!existing) {
-      const err: any = new Error('Intake link not found or expired.');
-      err.status = 404;
-      throw err;
-    }
-    if (existing.status === 'form_done') {
-      const err: any = new Error('This intake form has already been completed.');
-      err.status = 409;
-      throw err;
-    }
-
-    const updated = await this.saveCaseProgress(
-      existing.id,
-      input,
-      { adminId: 'client_self_fill', email: existing.answers?.b_email || undefined }
-    );
-
-    return {
-      id: updated.id,
-      status: updated.status,
-      step: updated.step,
-      step_name: updated.step_name,
     };
   }
 }

@@ -810,7 +810,7 @@ export default function LeadPipelineView({ showToast }) {
                             type="button"
                             disabled={startingIntakeCall}
                             onClick={() => handleStartIntroCallForLead(lead)}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-white bg-[#132A24] hover:bg-[#1E3F36] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap text-white bg-[#132A24] hover:bg-[#1E3F36] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
                             title="Start Intro Call / Complete Matching Intake"
                           >
                             <PhoneCall className="w-3.5 h-3.5" />

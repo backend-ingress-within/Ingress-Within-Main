@@ -238,19 +238,6 @@ export default function CallAssistedIntakeHub({
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {c.status !== 'form_done' && c.client_access_token && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const url = `${window.location.origin}/intake/${c.client_access_token}`;
-                        navigator.clipboard?.writeText(url);
-                        if (showToast) showToast('Client self-fill intake link copied.');
-                      }}
-                      className="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
-                    >
-                      Copy Client Link
-                    </button>
-                  )}
                   {c.status !== 'form_done' && (
                     <button
                       type="button"

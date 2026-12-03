@@ -8,7 +8,6 @@ CREATE TABLE IF NOT EXISTS public.intake_cases (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     client_user_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
     prospective_client_key TEXT,
-    client_access_token TEXT UNIQUE,
     manual_matching_review_id UUID,
 
     status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'form_done')),
