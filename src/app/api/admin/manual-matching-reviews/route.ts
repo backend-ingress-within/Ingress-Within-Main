@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuthorizedAdmin } from '../../../../lib/auth/adminAuthHelper';
 import { getInMemoryManualReviews } from '../../../../lib/therapy/conversationalIntakeService';
+import { adaptCallIntakeForMatchingEngine } from '../../../../lib/intake/intakeQuestionHelpers';
 import { supabase } from '../../../../lib/db';
 
 /**
@@ -50,11 +51,69 @@ export async function GET(request: NextRequest) {
       memoryReviews = memoryReviews.filter((r) => r.review_status === statusFilter);
     }
 
-    // 3. Deduplicate by reference_id
+    // 3. Fallback: include forwarded call-assisted intake_cases if manual_matching_reviews table is absent or for prospective clients
+    let intakeReviews: any[] = [];
+    if (!statusFilter || statusFilter === 'all' || statusFilter === 'manual_review_required') {
+      try {
+        const { data: forwardedCases } = await supabase
+          .from('intake_cases')
+          .select('id, client_user_id, manual_matching_review_id, care_tier, answers, derived, created_at, updated_at')
+          .not('manual_matching_review_id', 'is', null)
+          .order('updated_at', { ascending: false })
+          .limit(50);
+
+        if (Array.isArray(forwardedCases)) {
+          intakeReviews = forwardedCases.map((c: any) => {
+            const answers = c.answers || {};
+            const { clientAnswers } = adaptCallIntakeForMatchingEngine(answers, c.derived);
+            return {
+              id: c.manual_matching_review_id,
+              reference_id: `CALL-${String(c.id).slice(0, 8).toUpperCase()}`,
+              user_id: c.client_user_id || null,
+              therapy_session_id: null,
+              intake_id: null,
+              therapy_type: 'Call-Assisted Intake',
+              matching_requirements: {
+                triage_tier: c.care_tier,
+                suggested_level: c.derived?.level || 'none',
+                concerns: Array.isArray(answers.concerns) ? answers.concerns : [],
+                language: answers.language || null,
+                gender_preference: answers.therapist_gender || null,
+                budget: answers.budget || null,
+              },
+              client_preferences: {
+                ...clientAnswers,
+                contact_name: answers.b_name || 'Prospective Client',
+                contact_email: answers.b_email || null,
+                contact_phone: answers.b_phone || null,
+                email: answers.b_email || null,
+                phone: answers.b_phone || null,
+                intake_case_id: c.id,
+                triage_tier: c.care_tier,
+                suggested_level: c.derived?.level || 'none',
+                phq9: c.derived?.phq9 ?? null,
+                gad7: c.derived?.gad7 ?? null,
+              },
+              no_match_reason: 'Forwarded from call-assisted intake review',
+              unmet_criteria: [],
+              review_status: 'manual_review_required',
+              internal_notes: `Call-assisted intake completed (${c.care_tier} tier, suggested level: ${c.derived?.level || 'none'}).`,
+              audit_trail: [],
+              created_at: c.created_at,
+              updated_at: c.updated_at,
+            };
+          });
+        }
+      } catch (intakeErr) {
+        console.warn('[GET /api/admin/manual-matching-reviews] intake_cases fallback notice:', intakeErr);
+      }
+    }
+
+    // 4. Deduplicate by reference_id
     const seenRefs = new Set<string>();
     const combined: any[] = [];
 
-    for (const r of [...dbReviews, ...memoryReviews]) {
+    for (const r of [...dbReviews, ...memoryReviews, ...intakeReviews]) {
       const ref = r.reference_id || r.id;
       if (!seenRefs.has(ref)) {
         seenRefs.add(ref);

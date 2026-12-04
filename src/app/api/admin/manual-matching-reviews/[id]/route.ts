@@ -86,6 +86,61 @@ export async function PATCH(
       if (!clientPhone) clientPhone = memoryRecord.client_preferences?.phone || null;
     }
 
+    // Fallback: check intake_cases by manual_matching_review_id
+    if (!clientUserId && !clientEmail && !clientPhone) {
+      try {
+        const { data: intakeCase } = await supabase
+          .from('intake_cases')
+          .select('client_user_id, answers')
+          .eq('manual_matching_review_id', id)
+          .maybeSingle();
+        if (intakeCase) {
+          clientUserId = intakeCase.client_user_id || null;
+          clientEmail = intakeCase.answers?.b_email || null;
+          clientPhone = intakeCase.answers?.b_phone || null;
+        }
+      } catch {
+        // Ignore fallback lookup errors
+      }
+    }
+
+    // Fallback: check intake_cases if forwarded from call-assisted intake
+    if (!clientEmail && !clientPhone && !clientUserId) {
+      try {
+        const { data: intakeRow } = await supabase
+          .from('intake_cases')
+          .select('client_user_id, answers')
+          .eq('manual_matching_review_id', id)
+          .maybeSingle();
+        if (intakeRow) {
+          if (!clientUserId) clientUserId = intakeRow.client_user_id || null;
+          const ans = (intakeRow.answers as any) || {};
+          if (!clientEmail) clientEmail = ans.b_email || null;
+          if (!clientPhone) clientPhone = ans.b_phone || null;
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
+    // Fallback: check intake_cases if forwarded from call-assisted intake
+    if (!clientUserId && !clientEmail && !clientPhone) {
+      try {
+        const { data: intakeCase } = await supabase
+          .from('intake_cases')
+          .select('client_user_id, answers')
+          .eq('manual_matching_review_id', id)
+          .maybeSingle();
+        if (intakeCase) {
+          clientUserId = intakeCase.client_user_id || null;
+          clientEmail = intakeCase.answers?.b_email || null;
+          clientPhone = intakeCase.answers?.b_phone || null;
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     // 2. Delegate therapist validation, match creation, direct relationship activation, & email
     let therapistName = 'Assigned Clinician';
     let createdMatchId: string | null = null;

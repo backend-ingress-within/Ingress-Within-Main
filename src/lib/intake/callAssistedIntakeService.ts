@@ -16,6 +16,7 @@ import {
 } from './intakeQuestionHelpers';
 import type { DerivedScoreResult } from './scoringTypes';
 import { loadEligibleTherapistRoster } from '../therapy/therapistMatchingService';
+import { recordInMemoryManualReview } from '../therapy/conversationalIntakeService';
 import {
   adaptClientAnswers,
   getGuaranteedMatches,
@@ -868,58 +869,128 @@ export class CallAssistedIntakeService {
 
     const answers = c.answers || {};
     const { clientAnswers } = adaptCallIntakeForMatchingEngine(answers, c.derived);
+    const reviewId = c.manual_matching_review_id || crypto.randomUUID();
+    const referenceId = `CALL-${c.id.slice(0, 8).toUpperCase()}`;
+    const nowIso = new Date().toISOString();
 
-    const reviewPayload = {
-      id: c.manual_matching_review_id || crypto.randomUUID(),
-      user_id: c.client_user_id || null,
-      reference_id: `CALL-${c.id.slice(0, 8).toUpperCase()}`,
-      review_status: 'manual_review_required',
+    const clientPreferences = {
+      ...clientAnswers,
+      contact_name: answers.b_name || 'Prospective Client',
+      contact_email: answers.b_email || null,
+      contact_phone: answers.b_phone || null,
+      email: answers.b_email || null,
+      phone: answers.b_phone || null,
+      intake_case_id: c.id,
       triage_tier: c.care_tier,
-      client_name: answers.b_name || 'Prospective Client',
-      client_email: answers.b_email || null,
-      client_phone: answers.b_phone || null,
-      client_preferences: {
-        ...clientAnswers,
-        contact_name: answers.b_name || null,
-        contact_email: answers.b_email || null,
-        contact_phone: answers.b_phone || null,
-        intake_case_id: c.id,
-        suggested_level: c.derived?.level || 'none',
-        phq9: c.derived?.phq9 ?? null,
-        gad7: c.derived?.gad7 ?? null,
-      },
-      internal_notes: `Call-assisted intake completed (${c.care_tier} tier, suggested level: ${c.derived?.level}).`,
-      updated_at: new Date().toISOString(),
+      suggested_level: c.derived?.level || 'none',
+      phq9: c.derived?.phq9 ?? null,
+      gad7: c.derived?.gad7 ?? null,
     };
 
+    const matchingRequirements = {
+      triage_tier: c.care_tier,
+      suggested_level: c.derived?.level || 'none',
+      concerns: Array.isArray(answers.concerns) ? answers.concerns : [],
+      language: answers.language || null,
+      gender_preference: answers.therapist_gender || null,
+      budget: answers.budget || null,
+    };
+
+    const internalNotes = `Call-assisted intake completed (${c.care_tier} tier, suggested level: ${c.derived?.level}).`;
+    const auditEntry = {
+      timestamp: nowIso,
+      action: 'call_intake_forwarded',
+      actor: actor.email || actor.adminId,
+      details: internalNotes,
+    };
+
+    const memRecord = {
+      id: reviewId,
+      reference_id: referenceId,
+      user_id: c.client_user_id || '',
+      therapy_session_id: null,
+      intake_id: null,
+      therapy_type: 'Call-Assisted Intake',
+      matching_requirements: matchingRequirements,
+      client_preferences: clientPreferences,
+      no_match_reason: 'Forwarded from call-assisted intake review',
+      unmet_criteria: [] as string[],
+      review_status: 'manual_review_required' as const,
+      assigned_reviewer_id: actor.adminId,
+      assigned_reviewer_name: actor.email || 'Care Team',
+      identified_therapist_id: null,
+      internal_notes: internalNotes,
+      audit_trail: [auditEntry],
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+
+    recordInMemoryManualReview(memRecord);
+
     if (this.useInMemoryStore) {
-      this.memManualReviews.set(reviewPayload.id, reviewPayload);
-      c.manual_matching_review_id = reviewPayload.id;
+      this.memManualReviews.set(reviewId, {
+        ...memRecord,
+        triage_tier: c.care_tier,
+        client_name: answers.b_name || 'Prospective Client',
+        client_email: answers.b_email || null,
+        client_phone: answers.b_phone || null,
+      });
+      c.manual_matching_review_id = reviewId;
       this.memCases.set(c.id, c);
     } else {
-      const { data: rev, error } = await supabase
-        .from('manual_matching_reviews')
-        .upsert(reviewPayload, { onConflict: 'id' })
-        .select('*')
-        .single();
-      if (error || !rev) {
-        throw new Error(error?.message || 'Failed to forward case to manual matching.');
+      let resolvedReviewId = reviewId;
+      if (c.client_user_id) {
+        try {
+          const { data: rev, error } = await supabase
+            .from('manual_matching_reviews')
+            .upsert(
+              {
+                id: reviewId,
+                user_id: c.client_user_id,
+                reference_id: referenceId,
+                therapy_type: 'Call-Assisted Intake',
+                matching_requirements: matchingRequirements,
+                client_preferences: clientPreferences,
+                no_match_reason: 'Forwarded from call-assisted intake review',
+                review_status: 'manual_review_required',
+                assigned_reviewer_id: actor.adminId,
+                assigned_reviewer_name: actor.email || 'Care Team',
+                internal_notes: internalNotes,
+                audit_trail: [auditEntry],
+                updated_at: nowIso,
+              },
+              { onConflict: 'id' }
+            )
+            .select('id')
+            .single();
+          if (error) {
+            console.warn('[CallAssistedIntakeService] manual_matching_reviews upsert fallback:', error.message);
+          } else if (rev?.id) {
+            resolvedReviewId = rev.id;
+          }
+        } catch (dbErr: any) {
+          console.warn('[CallAssistedIntakeService] manual_matching_reviews upsert notice:', dbErr?.message || dbErr);
+        }
       }
-      await supabase
+
+      const { error: caseErr } = await supabase
         .from('intake_cases')
-        .update({ manual_matching_review_id: rev.id, updated_at: new Date().toISOString() })
+        .update({ manual_matching_review_id: resolvedReviewId, updated_at: nowIso })
         .eq('id', c.id);
-      c.manual_matching_review_id = rev.id;
+      if (caseErr) {
+        throw new Error(caseErr.message || 'Failed to update intake case with matching review reference.');
+      }
+      c.manual_matching_review_id = resolvedReviewId;
     }
 
     await this.writeAudit(c.id, 'forwarded_to_matching', actor, {
-      manualMatchingReviewId: reviewPayload.id,
+      manualMatchingReviewId: c.manual_matching_review_id,
     });
 
     return {
       caseId: c.id,
-      manualMatchingReviewId: reviewPayload.id,
-      referenceId: reviewPayload.reference_id,
+      manualMatchingReviewId: c.manual_matching_review_id,
+      referenceId,
     };
   }
 }
