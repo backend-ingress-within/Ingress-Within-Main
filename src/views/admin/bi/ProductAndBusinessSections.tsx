@@ -85,49 +85,53 @@ export function ExecutiveOverviewSection({
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           <KpiCard
             label="Realtime Active Users"
-            value={rt.activeUsers ?? 0}
+            value={ga4Data ? rt.activeUsers ?? 0 : '—'}
             source="GA4"
             tooltip="Website visitors active in the last 30 minutes from GA4 Realtime API."
-            subtext="Last 30 min"
+            subtext={ga4Data ? 'Last 30 min' : 'Connect GA4'}
           />
           <KpiCard
             label="Active Users"
-            value={s.activeUsers ?? 0}
+            value={ga4Data ? s.activeUsers ?? 0 : '—'}
             previousValue={prev?.activeUsers}
-            pctChange={pct(s.activeUsers ?? 0, prev?.activeUsers)}
+            pctChange={ga4Data ? pct(s.activeUsers ?? 0, prev?.activeUsers) : null}
             source="GA4"
             tooltip="Distinct visitors who engaged with the website in the selected period."
+            subtext={!ga4Data ? 'Connect GA4' : undefined}
           />
           <KpiCard
             label="New Users"
-            value={s.newUsers ?? 0}
+            value={ga4Data ? s.newUsers ?? 0 : '—'}
             previousValue={prev?.newUsers}
-            pctChange={pct(s.newUsers ?? 0, prev?.newUsers)}
+            pctChange={ga4Data ? pct(s.newUsers ?? 0, prev?.newUsers) : null}
             source="GA4"
             tooltip="First-time website visitors tracked by GA4."
+            subtext={!ga4Data ? 'Connect GA4' : undefined}
           />
           <KpiCard
             label="Sessions"
-            value={s.sessions ?? 0}
+            value={ga4Data ? s.sessions ?? 0 : '—'}
             previousValue={prev?.sessions}
-            pctChange={pct(s.sessions ?? 0, prev?.sessions)}
+            pctChange={ga4Data ? pct(s.sessions ?? 0, prev?.sessions) : null}
             source="GA4"
             tooltip="Total GA4 website sessions started in the selected timeframe."
+            subtext={!ga4Data ? 'Connect GA4' : undefined}
           />
           <KpiCard
             label="Views"
-            value={s.views ?? 0}
+            value={ga4Data ? s.views ?? 0 : '—'}
             previousValue={prev?.views}
-            pctChange={pct(s.views ?? 0, prev?.views)}
+            pctChange={ga4Data ? pct(s.views ?? 0, prev?.views) : null}
             source="GA4"
             tooltip="Total pageviews recorded across Ingress Within public and portal pages."
+            subtext={!ga4Data ? 'Connect GA4' : undefined}
           />
           <KpiCard
             label="Engagement Rate"
-            value={engagementPct}
+            value={ga4Data ? engagementPct : '—'}
             source="GA4"
             tooltip="Share of GA4 sessions lasting >10s, having a key event, or 2+ pageviews."
-            subtext={`Avg ${avgDuration}`}
+            subtext={ga4Data ? `Avg ${avgDuration}` : 'Connect GA4'}
           />
         </div>
       </div>
@@ -1042,9 +1046,13 @@ export function DataQualityIntegrationsSection({
     setActionError(null);
     try {
       const res = await fetch('/api/admin/analytics/google/connect?format=json&returnTo=/admin/analytics');
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.authUrl) {
-        throw new Error(data?.error || 'Failed to start GA4 OAuth flow');
+        const errMsg =
+          typeof data?.error === 'string'
+            ? data.error
+            : data?.error?.message || `Failed to start GA4 OAuth flow (${res.status})`;
+        throw new Error(errMsg);
       }
       window.location.href = data.authUrl;
     } catch (e: any) {
@@ -1058,7 +1066,14 @@ export function DataQualityIntegrationsSection({
     setActionError(null);
     try {
       const res = await fetch('/api/admin/analytics/google/disconnect', { method: 'POST' });
-      if (!res.ok) throw new Error('Disconnect failed');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errMsg =
+          typeof data?.error === 'string'
+            ? data.error
+            : data?.error?.message || 'Disconnect failed';
+        throw new Error(errMsg);
+      }
       onStatusChanged();
     } catch (e: any) {
       setActionError(e?.message || 'Unable to disconnect GA4.');
@@ -1080,27 +1095,47 @@ export function DataQualityIntegrationsSection({
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* GA4 Connection Card */}
-        <div className="bg-white border border-stone-200/80 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="font-serif text-base font-medium text-[#132A24]">Google Analytics 4</h3>
-            {ga4.connected ? (
-              <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Connected
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-xs text-amber-700 font-medium">
-                <AlertTriangle className="w-3.5 h-3.5" /> Disconnected
-              </span>
-            )}
-          </div>
-          <div className="text-xs text-stone-600 space-y-1">
-            <div>Property ID: <span className="font-mono">{ga4.propertyId || 'Not set'}</span></div>
-            <div>Account: <span className="font-medium">{ga4.connectedEmail || '—'}</span></div>
-            <div>Historical API: {ga4.historicalApiHealthy ? 'Healthy' : 'Awaiting/Error'}</div>
-            <div>Realtime API: {ga4.realtimeApiHealthy ? 'Healthy' : 'Awaiting/Error'}</div>
-            {ga4.recentApiError && (
-              <div className="text-red-700 bg-red-50 p-2 rounded-lg mt-1">{ga4.recentApiError}</div>
-            )}
+        <div className="bg-white border border-stone-200/80 rounded-2xl p-5 space-y-3.5 shadow-2xs flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-serif text-base font-medium text-[#132A24]">Google Analytics 4</h3>
+              {ga4.connected ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-700 font-semibold">
+                  <CheckCircle2 className="w-3 h-3" /> Connected
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-semibold">
+                  <AlertTriangle className="w-3 h-3" /> Disconnected
+                </span>
+              )}
+            </div>
+            <div className="text-xs text-stone-600 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-stone-400">Property ID</span>
+                <span className="font-mono font-medium text-[#132A24]">{ga4.propertyId || ga4Status?.propertyId || 'Not set'}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-stone-400">Account</span>
+                <span className="font-medium text-[#132A24] truncate">{ga4.connectedEmail || ga4Status?.googleEmail || '—'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-stone-400">Historical API</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${ga4.historicalApiHealthy ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-600'}`}>
+                  {ga4.historicalApiHealthy ? 'Healthy' : ga4.connected ? 'Pending Sync' : 'Not Connected'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-stone-400">Realtime API</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${ga4.realtimeApiHealthy ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-600'}`}>
+                  {ga4.realtimeApiHealthy ? 'Healthy' : ga4.connected ? 'Pending Sync' : 'Not Connected'}
+                </span>
+              </div>
+              {(ga4.recentApiError || ga4Status?.lastError) && (
+                <div className="text-rose-700 bg-rose-50 border border-rose-200 p-2 rounded-lg mt-1 text-[11px] leading-relaxed">
+                  {ga4.recentApiError || ga4Status?.lastError}
+                </div>
+              )}
+            </div>
           </div>
           <div className="pt-2 flex flex-wrap gap-2">
             {!ga4.connected ? (
@@ -1108,18 +1143,18 @@ export function DataQualityIntegrationsSection({
                 type="button"
                 disabled={busy}
                 onClick={handleConnect}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#132A24] text-white text-xs font-medium hover:bg-[#1E3F36] cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#132A24] text-white text-xs font-semibold hover:bg-[#1E3F36] cursor-pointer disabled:opacity-50"
               >
-                <PlugZap className="w-3.5 h-3.5" /> Connect Google Analytics
+                <PlugZap className="w-3.5 h-3.5" /> {busy ? 'Connecting...' : 'Connect Google Analytics'}
               </button>
             ) : (
               <button
                 type="button"
                 disabled={busy}
                 onClick={handleDisconnect}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-300 text-stone-700 text-xs font-medium hover:bg-stone-50 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-300 text-stone-700 text-xs font-medium hover:bg-stone-50 cursor-pointer disabled:opacity-50"
               >
-                <Unplug className="w-3.5 h-3.5" /> Disconnect
+                <Unplug className="w-3.5 h-3.5" /> {busy ? 'Disconnecting...' : 'Disconnect'}
               </button>
             )}
           </div>

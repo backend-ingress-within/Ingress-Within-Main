@@ -70,6 +70,19 @@ export class Ga4OAuthService {
     return `https://ingresswithin.com${GA4_CANONICAL_CALLBACK_PATH}`;
   }
 
+  private static async fetchWithTimeout(
+    url: string,
+    init: RequestInit = {},
+    timeoutMs: number = 12_000
+  ): Promise<Response> {
+    const signal =
+      init.signal ||
+      (typeof AbortSignal !== 'undefined' && typeof (AbortSignal as any).timeout === 'function'
+        ? (AbortSignal as any).timeout(timeoutMs)
+        : undefined);
+    return this.fetchImpl(url, signal ? { ...init, signal } : init);
+  }
+
   private static sanitizeEnv(val?: string): string {
     if (!val) return '';
     return val.trim().replace(/^["']|["']$/g, '').trim();
@@ -235,17 +248,25 @@ export class Ga4OAuthService {
     }
 
     // Exchange authorization code for tokens
-    const tokenRes = await this.fetchImpl('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        code: params.code,
-        client_id: cfg.clientId,
-        client_secret: cfg.clientSecret,
-        redirect_uri: cfg.callbackUrl,
-        grant_type: 'authorization_code',
-      }).toString(),
-    });
+    let tokenRes: Response;
+    try {
+      tokenRes = await this.fetchWithTimeout('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code: params.code,
+          client_id: cfg.clientId,
+          client_secret: cfg.clientSecret,
+          redirect_uri: cfg.callbackUrl,
+          grant_type: 'authorization_code',
+        }).toString(),
+      });
+    } catch {
+      const err: any = new Error('Timed out or network error while exchanging Google OAuth code.');
+      err.code = 'OAUTH_TOKEN_EXCHANGE_TIMEOUT';
+      err.status = 504;
+      throw err;
+    }
 
     const tokenJson: any = await tokenRes.json().catch(() => ({}));
     if (!tokenRes.ok || !tokenJson.access_token) {
@@ -271,36 +292,46 @@ export class Ga4OAuthService {
       throw err;
     }
 
-    // Fetch authorized Google account email
-    let googleEmail: string | null = null;
-    try {
-      const userRes = await this.fetchImpl('https://www.googleapis.com/oauth2/v2/userinfo', {
+    // Fetch authorized Google account email & verify GA4 property access in parallel
+    const [userResResult, verifyResResult] = await Promise.allSettled([
+      this.fetchWithTimeout('https://www.googleapis.com/oauth2/v2/userinfo', {
         headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      if (userRes.ok) {
-        const userJson: any = await userRes.json();
+      }),
+      this.fetchWithTimeout(
+        `https://analyticsdata.googleapis.com/v1beta/properties/${encodeURIComponent(cfg.propertyId)}:runReport`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            dateRanges: [{ startDate: '7daysAgo', endDate: 'today' }],
+            metrics: [{ name: 'activeUsers' }],
+            limit: 1,
+          }),
+        }
+      ),
+    ]);
+
+    let googleEmail: string | null = null;
+    if (userResResult.status === 'fulfilled' && userResResult.value.ok) {
+      try {
+        const userJson: any = await userResResult.value.json();
         googleEmail = userJson.email || null;
+      } catch {
+        // Non-fatal
       }
-    } catch {
-      // Non-fatal
     }
 
-    // Verify a REAL GA4 Data API request succeeds on the configured property BEFORE marking connected
-    const verifyRes = await this.fetchImpl(
-      `https://analyticsdata.googleapis.com/v1beta/properties/${encodeURIComponent(cfg.propertyId)}:runReport`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          dateRanges: [{ startDate: '7daysAgo', endDate: 'today' }],
-          metrics: [{ name: 'activeUsers' }],
-          limit: 1,
-        }),
-      }
-    );
+    if (verifyResResult.status === 'rejected') {
+      const err: any = new Error('Timed out while verifying GA4 property access with Google.');
+      err.code = 'GA4_PROPERTY_VERIFICATION_TIMEOUT';
+      err.status = 504;
+      throw err;
+    }
+
+    const verifyRes = verifyResResult.value;
 
     if (!verifyRes.ok) {
       const errBody: any = await verifyRes.json().catch(() => ({}));
@@ -414,7 +445,7 @@ export class Ga4OAuthService {
       throw err;
     }
 
-    const refreshRes = await this.fetchImpl('https://oauth2.googleapis.com/token', {
+    const refreshRes = await this.fetchWithTimeout('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -476,13 +507,17 @@ export class Ga4OAuthService {
     if (this.useMemoryStore) {
       return this.memConnection;
     }
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('ga4_oauth_connections')
       .select('*')
       .in('status', ['connected', 'error'])
       .order('updated_at', { ascending: false })
       .limit(1)
       .maybeSingle();
+
+    if (error) {
+      return this.memConnection;
+    }
 
     return (data as Ga4ConnectionRecord) || null;
   }

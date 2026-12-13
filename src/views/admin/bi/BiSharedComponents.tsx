@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { HelpCircle, AlertCircle, Database, BarChart2, Activity, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { HelpCircle, AlertCircle, Database, BarChart2, Activity, ArrowUpRight, ArrowDownRight, PlugZap, Loader2, Settings2 } from 'lucide-react';
 
 export type DataSourceType = 'GA4' | 'First-Party Telemetry' | 'Verified DB & Ledger';
 
@@ -304,30 +304,119 @@ export function Ga4UnavailableBanner({
   ga4Error?: string | null;
   onGoToIntegrations?: () => void;
 }) {
+  const [connecting, setConnecting] = useState(false);
+  const [connectError, setConnectError] = useState<string | null>(null);
+
+  const errorText = connectError || ga4Error || ga4Status?.lastError || null;
+  const isConnected = Boolean(ga4Status?.connected);
+  const propertyId = ga4Status?.propertyId;
+
+  const handleDirectConnect = async () => {
+    setConnecting(true);
+    setConnectError(null);
+    try {
+      const res = await fetch('/api/admin/analytics/google/connect?format=json&returnTo=/admin/analytics');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.authUrl) {
+        const msg =
+          typeof data?.error === 'string'
+            ? data.error
+            : data?.error?.message || `Unable to initiate Google Analytics OAuth (${res.status}).`;
+        throw new Error(msg);
+      }
+      window.location.href = data.authUrl;
+    } catch (e: any) {
+      setConnectError(e?.message || 'Unable to connect Google Analytics.');
+      setConnecting(false);
+    }
+  };
+
   return (
-    <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-amber-950">
-      <div className="flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <strong className="block text-sm font-medium">
-            {ga4Status?.connected ? 'GA4 Report Temporarily Unavailable' : 'Google Analytics 4 Not Connected'}
-          </strong>
-          <p className="text-amber-900/80">
-            {ga4Error ||
-              ga4Status?.lastError ||
-              'Connect your GA4 property in Data Quality & Integrations to populate website traffic, acquisition, and page reports.'}
-          </p>
+    <div
+      className={`rounded-2xl p-5 border shadow-2xs transition-all ${
+        errorText
+          ? 'bg-gradient-to-r from-rose-50/90 via-white to-amber-50/70 border-rose-200/90 text-rose-950'
+          : 'bg-gradient-to-r from-[#132A24]/[0.04] via-white to-sky-50/70 border-[#132A24]/15 text-[#132A24]'
+      }`}
+    >
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+              errorText
+                ? 'bg-rose-100/80 border-rose-200 text-rose-700'
+                : 'bg-sky-100/80 border-sky-200 text-sky-800'
+            }`}
+          >
+            {errorText ? <AlertCircle className="w-5 h-5" /> : <BarChart2 className="w-5 h-5" />}
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <strong className="text-sm font-semibold text-[#132A24]">
+                {isConnected
+                  ? 'GA4 Report Temporarily Unavailable'
+                  : 'Connect Google Analytics 4 (GA4)'}
+              </strong>
+              {propertyId && (
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white border border-stone-200 text-stone-600">
+                  Property #{propertyId}
+                </span>
+              )}
+              <span
+                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                  errorText
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                }`}
+              >
+                {errorText ? 'Connection Attention Needed' : isConnected ? 'Syncing' : 'OAuth Required'}
+              </span>
+            </div>
+
+            <p className="text-xs text-stone-600 leading-relaxed max-w-2xl">
+              {errorText
+                ? errorText
+                : 'Authorize your Google Analytics 4 property with one click to stream live visitors, acquisition channels, geography, and page performance.'}
+            </p>
+
+            {Array.isArray(ga4Status?.missingEnvVars) && ga4Status.missingEnvVars.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="text-[10px] font-medium text-rose-700">Missing server config:</span>
+                {ga4Status.missingEnvVars.map((v: string) => (
+                  <span key={v} className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-100/80 text-rose-800">
+                    {v}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {!isConnected && (
+            <button
+              type="button"
+              disabled={connecting}
+              onClick={handleDirectConnect}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#132A24] text-white text-xs font-semibold hover:bg-[#1E3F36] cursor-pointer disabled:opacity-60 shadow-2xs"
+            >
+              {connecting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PlugZap className="w-3.5 h-3.5" />}
+              {connecting ? 'Connecting to Google...' : 'Connect Google Analytics'}
+            </button>
+          )}
+          {onGoToIntegrations && (
+            <button
+              type="button"
+              onClick={onGoToIntegrations}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-stone-700 text-xs font-medium hover:bg-stone-50 cursor-pointer"
+            >
+              <Settings2 className="w-3.5 h-3.5" />
+              Manage Connection
+            </button>
+          )}
         </div>
       </div>
-      {onGoToIntegrations && (
-        <button
-          type="button"
-          onClick={onGoToIntegrations}
-          className="px-4 py-2 rounded-xl bg-[#132A24] text-white text-xs font-semibold hover:bg-[#1E3F36] shrink-0 cursor-pointer"
-        >
-          Manage GA4 Connection
-        </button>
-      )}
     </div>
   );
 }

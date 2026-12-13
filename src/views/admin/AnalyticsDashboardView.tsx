@@ -176,6 +176,7 @@ export default function AnalyticsDashboardView() {
   const [ga4Status, setGa4Status] = useState<any>(null);
   const [ga4Report, setGa4Report] = useState<any>(null);
   const [ga4Error, setGa4Error] = useState<string | null>(null);
+  const [oauthBanner, setOauthBanner] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const [overviewData, setOverviewData] = useState<any>(null);
   const [usersData, setUsersData] = useState<any>(null);
@@ -208,8 +209,14 @@ export default function AnalyticsDashboardView() {
 
   const fetchJson = async (url: string) => {
     const res = await fetch(url);
-    const json = await res.json();
-    if (!res.ok) throw new Error(json?.error || `Request failed: ${res.status}`);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const errMsg =
+        typeof json?.error === 'string'
+          ? json.error
+          : json?.error?.message || `Request failed: ${res.status}`;
+      throw new Error(errMsg);
+    }
     return json;
   };
 
@@ -258,7 +265,7 @@ export default function AnalyticsDashboardView() {
           'growth',
         ];
         if (ga4Tabs.includes(tab) || forceRefresh) {
-          tasks.push(loadGa4(forceRefresh));
+          tasks.push(loadGa4(forceRefresh && !silent));
         }
 
         if (tab === 'overview') {
@@ -320,6 +327,25 @@ export default function AnalyticsDashboardView() {
   );
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const ga4Err = params.get('ga4_error');
+    const ga4Ok = params.get('ga4_connected');
+    if (ga4Err) {
+      setOauthBanner({ type: 'error', message: ga4Err });
+      setGa4Error(ga4Err);
+      params.delete('ga4_error');
+      const next = params.toString();
+      window.history.replaceState({}, '', `${window.location.pathname}${next ? `?${next}` : ''}`);
+    } else if (ga4Ok === 'true') {
+      setOauthBanner({ type: 'success', message: 'Google Analytics 4 connected and verified.' });
+      params.delete('ga4_connected');
+      const next = params.toString();
+      window.history.replaceState({}, '', `${window.location.pathname}${next ? `?${next}` : ''}`);
+    }
+  }, []);
+
+  useEffect(() => {
     loadSectionData(activeTab, false, false);
   }, [activeTab, loadSectionData]);
 
@@ -347,6 +373,32 @@ export default function AnalyticsDashboardView() {
 
   return (
     <div className="space-y-5">
+      {oauthBanner && (
+        <div
+          className={`rounded-2xl px-4 py-3 border text-xs flex items-center justify-between gap-3 ${
+            oauthBanner.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-rose-50 border-rose-200 text-rose-900'
+          }`}
+        >
+          <div className="flex items-center gap-2 font-medium">
+            {oauthBanner.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span>{oauthBanner.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOauthBanner(null)}
+            className="text-[11px] font-semibold underline cursor-pointer shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Top Control & Status Bar */}
       <div className="bg-white border border-stone-200/80 rounded-2xl p-4 shadow-2xs space-y-3">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">

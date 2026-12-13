@@ -170,7 +170,7 @@ export class Ga4DataService {
   private static fetchImpl: typeof fetch = fetch;
   private static reportCache = new Map<string, { data: Ga4ReportResult; expiresAt: number }>();
   private static inFlight = new Map<string, Promise<Ga4ReportResult>>();
-  private static readonly CACHE_TTL_MS = 10 * 1000; // 10 seconds for auto-realtime polling
+  private static readonly CACHE_TTL_MS = 45 * 1000; // 45s cache for fast tab switching & quota safety
   private static lastHealth = {
     historicalOk: null as boolean | null,
     realtimeOk: null as boolean | null,
@@ -262,6 +262,10 @@ export class Ga4DataService {
     const url = `https://analyticsdata.googleapis.com/v1beta/properties/${encodeURIComponent(propertyId)}:${endpoint}`;
     let res: Response;
     try {
+      const signal =
+        typeof AbortSignal !== 'undefined' && typeof (AbortSignal as any).timeout === 'function'
+          ? (AbortSignal as any).timeout(12_000)
+          : undefined;
       res = await this.fetchImpl(url, {
         method: 'POST',
         headers: {
@@ -269,6 +273,7 @@ export class Ga4DataService {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(body),
+        ...(signal ? { signal } : {}),
       });
     } catch {
       const err: any = new Error('Network error communicating with Google Analytics Data API.');
