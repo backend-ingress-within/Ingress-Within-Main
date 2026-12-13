@@ -76,11 +76,19 @@ export function ExecutiveOverviewSection({
 
       {/* Website & Marketing KPIs (GA4) */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-            Website & Acquisition KPIs
+            Website &amp; Acquisition KPIs
           </h3>
-          <SourceBadge source="GA4" />
+          <div className="flex items-center gap-2">
+            {ga4Data && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[10px] font-medium text-emerald-800">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Property #{ga4Data.propertyId || ga4Status?.propertyId} &bull; {ga4Data.fromCache ? 'Cached' : 'Live'}
+              </span>
+            )}
+            <SourceBadge source="GA4" />
+          </div>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           <KpiCard
