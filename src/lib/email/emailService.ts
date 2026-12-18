@@ -9,6 +9,8 @@ import { ApiUsageService } from '../admin/apiUsageService';
 import { processEmailJob } from '../queue/workers/emailWorker';
 import { queueRegistry } from '../queue/registry';
 import { SUPPORT_CONFIG } from '../../config/supportConfig';
+import { getWhatsappConfig } from '../whatsapp/whatsappConfig';
+import { Msg91WhatsappService } from '../whatsapp/msg91WhatsappService';
 
 export class EmailService {
   /**
@@ -603,6 +605,30 @@ export class EmailService {
       entityType: 'appointment',
       entityId: data.appointmentId,
     });
+
+    // Client WhatsApp booking confirmation (non-blocking, only when WHATSAPP_ENABLED=true)
+    if (getWhatsappConfig().enabled && data.clientId) {
+      try {
+        const { data: userRow } = await supabase
+          .from('users')
+          .select('phone_number')
+          .eq('id', data.clientId)
+          .maybeSingle();
+        if (userRow?.phone_number) {
+          await Msg91WhatsappService.sendBookingConfirmationWhatsapp({
+            bookingId: data.bookingId || data.appointmentId,
+            userId: data.clientId,
+            phone: userRow.phone_number,
+            clientName: data.clientName,
+            therapistName: data.therapistName || 'your therapist',
+            slotStart: data.scheduledStart,
+            joinUrl: data.googleMeetUrl,
+          });
+        }
+      } catch (waErr) {
+        console.warn('[EmailService] Non-blocking WhatsApp confirmation notice:', waErr);
+      }
+    }
   }
 
   /**
