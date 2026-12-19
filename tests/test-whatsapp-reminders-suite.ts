@@ -89,7 +89,7 @@ async function runTests() {
     assert.strictEqual(res.status, 'sent');
     assert.strictEqual(res.provider, 'msg91');
     assert.strictEqual(res.msg91RequestId, 'msg91_wa_req_001');
-    assert.ok(capturedUrl.includes('control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk'));
+    assert.ok(capturedUrl.includes('api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/'));
     assert.strictEqual(capturedHeaders.authkey, 'test_auth_key_123');
     assert.strictEqual(capturedBody.integrated_number, '919999888877');
     assert.strictEqual(capturedBody.payload.template.name, 'session_reminder_36hr');

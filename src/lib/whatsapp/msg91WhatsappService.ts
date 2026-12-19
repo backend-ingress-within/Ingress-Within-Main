@@ -32,7 +32,7 @@ export interface WhatsappDispatchResult {
 }
 
 const MSG91_WA_BULK_ENDPOINT =
-  'https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk';
+  'https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/';
 
 export class Msg91WhatsappService {
   private static useMemoryStore = false;
@@ -349,7 +349,9 @@ export class Msg91WhatsappService {
       if (!isOk) {
         const errMsg =
           resJson?.message ||
-          resJson?.errors?.[0]?.message ||
+          (typeof resJson?.errors === 'string'
+            ? resJson.errors
+            : resJson?.errors?.[0]?.message) ||
           `MSG91 WhatsApp API returned ${res.status}`;
         const deliveryId = await this.saveDeliveryRecord({
           idempotency_key: input.idempotencyKey,
