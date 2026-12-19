@@ -101,6 +101,7 @@ export async function POST(request: NextRequest) {
           String(body.clientName || 'there').split(' ')[0],
           'Ingress Within Care Team',
           `${dateLabel} at ${timeLabel}`,
+          'https://therapy.ingresswithin.com?tab=sessions&action=reschedule',
           'https://therapy.ingresswithin.com',
         ],
         bypassOptInCheck: true,

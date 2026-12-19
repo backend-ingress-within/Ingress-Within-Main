@@ -56,13 +56,27 @@ export async function POST(request: NextRequest) {
     for (const evt of events) {
       if (!evt || typeof evt !== 'object') continue;
       const requestId =
-        evt.request_id || evt.requestId || evt.message_id || evt.crqid || evt.id;
-      const mapped = mapMsg91Status(evt.status || evt.event || evt.delivery_status);
+        evt.request_id ||
+        evt.requestId ||
+        evt.message_id ||
+        evt.messageId ||
+        evt.crqid ||
+        evt.uuid ||
+        evt.id;
+      const mapped = mapMsg91Status(
+        evt.status || evt.event || evt.eventName || evt.delivery_status || evt.deliveryStatus
+      );
       if (requestId && mapped) {
         await Msg91WhatsappService.recordWebhookStatus({
           msg91RequestId: String(requestId),
           status: mapped,
-          errorMessage: evt.reason || evt.error || evt.error_message || null,
+          errorMessage:
+            evt.reason ||
+            evt.failureReason ||
+            evt.error ||
+            evt.error_message ||
+            evt.errorMessage ||
+            null,
         });
         processed++;
       }
