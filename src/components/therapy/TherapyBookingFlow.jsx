@@ -715,6 +715,12 @@ export default function TherapyBookingFlow({
                 </div>
 
                 {/* Authoritative pricing */}
+                {isPaymentDisabled ? (
+                  <div className="pt-1 flex justify-between text-sm font-semibold text-gray-900">
+                    <span>Booking Total (Test Mode — Free)</span>
+                    <span className="text-emerald-800 text-base font-serif">₹0</span>
+                  </div>
+                ) : (
                 <div className="pt-1 space-y-2">
                   <div className="flex justify-between text-xs text-gray-600">
                     <span>Therapy Session Fee (50 min)</span>
@@ -821,6 +827,7 @@ export default function TherapyBookingFlow({
                     <span className="text-emerald-800 text-base font-serif">₹{totalAmount.toLocaleString('en-IN')}</span>
                   </div>
                 </div>
+                )}
               </div>
 
               {/* Recipient Email for Confirmation & Google Meet */}

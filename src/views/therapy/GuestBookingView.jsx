@@ -816,6 +816,14 @@ export default function GuestBookingView({ token }) {
               </div>
 
               {/* Pricing Line Items */}
+              {bookingData?.paymentsDisabled ||
+              process.env.NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS === 'true' ||
+              (pricing.totalInr === 0 && pricing.platformFeeInr === 0) ? (
+                <div className="pt-2 flex justify-between font-semibold text-sm text-[#132A24]">
+                  <span>Booking Total (Test Mode — Free):</span>
+                  <span className="text-emerald-800 font-serif text-base">₹0</span>
+                </div>
+              ) : (
               <div className="space-y-2.5 text-xs">
                 <div className="flex justify-between text-[#132A24]/70">
                   <span>Therapy Session Fee (50 min):</span>
@@ -852,6 +860,7 @@ export default function GuestBookingView({ token }) {
                   </span>
                 </div>
               </div>
+              )}
 
               <div className="p-3 bg-[#FAFAF8] rounded-xl border border-[#132A24]/5 space-y-1.5 text-[11px] text-[#132A24]/60">
                 <div className="flex items-center gap-1.5 text-[#132A24]/80 font-medium">
@@ -993,7 +1002,12 @@ export default function GuestBookingView({ token }) {
                       </div>
 
                       {/* Guest Promo Code Box */}
-                      {!createdOrder && (
+                      {!createdOrder &&
+                        !(
+                          bookingData?.paymentsDisabled ||
+                          process.env.NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS === 'true' ||
+                          (pricing.totalInr === 0 && pricing.platformFeeInr === 0)
+                        ) && (
                         <div className="p-3.5 rounded-xl bg-[#FAFAF8] border border-[#132A24]/10 space-y-2">
                           <label className="block text-[11px] font-semibold text-[#132A24]/70 uppercase tracking-wider">
                             Have a coupon code?
