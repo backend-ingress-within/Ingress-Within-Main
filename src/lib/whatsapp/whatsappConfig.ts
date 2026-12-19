@@ -23,7 +23,7 @@ export interface WhatsappConfig {
 }
 
 const DEFAULT_TEMPLATES: Record<WhatsappEventType, string> = {
-  booking_confirmed: 'booking_confimed',
+  booking_confirmed: 'booking_confirmed',
   session_reminder_36h: 'session_reminder_36hr',
   session_reminder_24h: 'session_reminder_24h',
   session_reminder_1h: 'session_reminder_1h',
