@@ -132,6 +132,54 @@ export class TherapyPricingConfig {
   static readonly PLATFORM_FEE_REFUNDABLE_ON_CLIENT_CANCEL = true;
   static readonly PLATFORM_FEE_REFUNDABLE_ON_THERAPIST_CANCEL = true;
 
+  static isBookingPaymentsDisabled(): boolean {
+    return (
+      process.env.DISABLE_BOOKING_PAYMENTS === 'true' ||
+      process.env.NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS === 'true'
+    );
+  }
+
+  static createZeroPricing(): AuthoritativeTherapyPricing {
+    return {
+      therapyFeeInr: 0,
+      therapyFeePaise: 0,
+      therapyGstRate: 0,
+      therapyGstPaise: 0,
+      therapyGstInr: 0,
+      isTherapyGstExempt: true,
+      therapySacCode: this.SAC_CODE_HEALTHCARE,
+      platformFeeInr: 0,
+      platformFeePaise: 0,
+      platformFeeGstRate: 0,
+      platformFeeNetPaise: 0,
+      platformFeeNetInr: 0,
+      platformFeeGstPaise: 0,
+      platformFeeGstInr: 0,
+      platformFeeDescription: this.PLATFORM_FEE_DESCRIPTION,
+      platformSacCode: this.SAC_CODE_PLATFORM,
+      platformTaxBreakdown: {
+        sacCode: this.SAC_CODE_PLATFORM,
+        taxableValuePaise: 0,
+        taxableValueInr: 0,
+        gstRate: 0,
+        cgstRate: 0,
+        sgstRate: 0,
+        cgstPaise: 0,
+        sgstPaise: 0,
+        igstPaise: 0,
+        totalGstPaise: 0,
+        totalGstInr: 0,
+      },
+      totalPaise: 0,
+      totalInr: 0,
+      currency: 'INR',
+      subtotalInr: 0,
+      subtotalPaise: 0,
+      gstPaise: 0,
+      gstInr: 0,
+    };
+  }
+
   /**
    * Calculates comprehensive authoritative pricing for a therapy session.
    * Uses precise integer paise calculations and exact reverse-GST extraction.

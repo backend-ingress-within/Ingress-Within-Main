@@ -139,41 +139,53 @@ export default function TherapyBookingFlow({
     process.env.NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS === 'true' ||
     process.env.DISABLE_BOOKING_PAYMENTS === 'true';
 
-  const therapyFee = authoritativePricing?.therapyFeeInr != null
-    ? authoritativePricing.therapyFeeInr
-    : (authoritativePricing?.subtotalInr != null
-      ? authoritativePricing.subtotalInr
-      : Number(selectedTherapist?.fee || selectedTherapist?.per_session_fee || 1500));
+  const therapyFee = isPaymentDisabled
+    ? 0
+    : (authoritativePricing?.therapyFeeInr != null
+      ? authoritativePricing.therapyFeeInr
+      : (authoritativePricing?.subtotalInr != null
+        ? authoritativePricing.subtotalInr
+        : Number(selectedTherapist?.fee || selectedTherapist?.per_session_fee || 1500)));
 
-  const isTherapyGstExempt = authoritativePricing?.isTherapyGstExempt !== undefined
-    ? authoritativePricing.isTherapyGstExempt
-    : true;
+  const isTherapyGstExempt = isPaymentDisabled
+    ? true
+    : (authoritativePricing?.isTherapyGstExempt !== undefined
+      ? authoritativePricing.isTherapyGstExempt
+      : true);
 
-  const therapyGst = authoritativePricing?.therapyGstInr != null
-    ? authoritativePricing.therapyGstInr
-    : (isTherapyGstExempt ? 0 : Math.round(therapyFee * 0.18));
+  const therapyGst = isPaymentDisabled
+    ? 0
+    : (authoritativePricing?.therapyGstInr != null
+      ? authoritativePricing.therapyGstInr
+      : (isTherapyGstExempt ? 0 : Math.round(therapyFee * 0.18)));
 
-  const platformFee = authoritativePricing?.platformFeeInr != null
-    ? authoritativePricing.platformFeeInr
-    : 99;
+  const platformFee = isPaymentDisabled
+    ? 0
+    : (authoritativePricing?.platformFeeInr != null
+      ? authoritativePricing.platformFeeInr
+      : 99);
 
-  const discountAmount = appliedCoupon?.pricing?.therapyDiscountInr || 0;
-  const discountedTherapyFee = appliedCoupon?.pricing?.finalTherapyFeeInr != null
-    ? appliedCoupon.pricing.finalTherapyFeeInr
-    : therapyFee;
+  const discountAmount = isPaymentDisabled ? 0 : (appliedCoupon?.pricing?.therapyDiscountInr || 0);
+  const discountedTherapyFee = isPaymentDisabled
+    ? 0
+    : (appliedCoupon?.pricing?.finalTherapyFeeInr != null
+      ? appliedCoupon.pricing.finalTherapyFeeInr
+      : therapyFee);
 
-  const totalAmount = appliedCoupon?.pricing?.finalPayableInr != null
-    ? appliedCoupon.pricing.finalPayableInr
-    : (authoritativePricing?.totalInr != null
-      ? authoritativePricing.totalInr
-      : (authoritativePricing?.totalPaise != null
-        ? Math.round(authoritativePricing.totalPaise / 100)
-        : therapyFee + therapyGst + platformFee));
+  const totalAmount = isPaymentDisabled
+    ? 0
+    : (appliedCoupon?.pricing?.finalPayableInr != null
+      ? appliedCoupon.pricing.finalPayableInr
+      : (authoritativePricing?.totalInr != null
+        ? authoritativePricing.totalInr
+        : (authoritativePricing?.totalPaise != null
+          ? Math.round(authoritativePricing.totalPaise / 100)
+          : therapyFee + therapyGst + platformFee)));
 
   const [manualCouponLocked, setManualCouponLocked] = useState(false);
 
   const discoverAutoDiscount = React.useCallback(async () => {
-    if (!selectedTherapist?.id || manualCouponLocked) return;
+    if (isPaymentDisabled || !selectedTherapist?.id || manualCouponLocked) return;
     try {
       const res = await fetch('/api/discounts/validate', {
         method: 'POST',

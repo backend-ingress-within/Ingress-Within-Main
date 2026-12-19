@@ -113,6 +113,10 @@ export class SessionBookingService {
     therapistAccountId: string,
     options?: { isTherapyExempt?: boolean; therapyGstRate?: number; isInterState?: boolean }
   ): Promise<AuthoritativePricing> {
+    if (TherapyPricingConfig.isBookingPaymentsDisabled()) {
+      return TherapyPricingConfig.createZeroPricing() as unknown as AuthoritativePricing;
+    }
+
     const { data: therapist } = await supabase
       .from('therapist_accounts')
       .select('per_session_fee')
@@ -622,36 +626,41 @@ export class SessionBookingService {
     }
 
     // 3. Authoritative Pricing & Server-Side Discount Validation
+    const isPaymentBypassed = TherapyPricingConfig.isBookingPaymentsDisabled();
     const pricing = await this.getAuthoritativePricing(therapistAccountId);
     let appliedCampaign: DiscountCampaign | null = null;
     let discountBreakdown: DiscountedTherapyPricingBreakdown | null = null;
 
-    const codeToValidate = params.couponCode ? DiscountService.normalizeCouponCode(params.couponCode) : '';
-    const resolvedDiscount = await DiscountService.resolveCheckoutDiscount({
-      category: 'therapy',
-      code: codeToValidate || undefined,
-      eligibleAmountPaise: pricing.therapyFeePaise,
-      userId,
-      guestEmail: params.clientEmail || null,
-      relationshipId,
-      sessionType: params.sessionType || 'video',
-      isTherapyGstExempt: pricing.isTherapyGstExempt,
-      therapyGstRate: pricing.therapyGstRate,
-    });
+    if (!isPaymentBypassed) {
+      const codeToValidate = params.couponCode ? DiscountService.normalizeCouponCode(params.couponCode) : '';
+      const resolvedDiscount = await DiscountService.resolveCheckoutDiscount({
+        category: 'therapy',
+        code: codeToValidate || undefined,
+        eligibleAmountPaise: pricing.therapyFeePaise,
+        userId,
+        guestEmail: params.clientEmail || null,
+        relationshipId,
+        sessionType: params.sessionType || 'video',
+        isTherapyGstExempt: pricing.isTherapyGstExempt,
+        therapyGstRate: pricing.therapyGstRate,
+      });
 
-    if (codeToValidate && (!resolvedDiscount.valid || !resolvedDiscount.campaign || !resolvedDiscount.therapyBreakdown)) {
-      const err: any = new Error(resolvedDiscount.message || 'Invalid coupon code.');
-      err.code = resolvedDiscount.reasonCode || 'INVALID_COUPON';
-      err.status = 400;
-      throw err;
+      if (codeToValidate && (!resolvedDiscount.valid || !resolvedDiscount.campaign || !resolvedDiscount.therapyBreakdown)) {
+        const err: any = new Error(resolvedDiscount.message || 'Invalid coupon code.');
+        err.code = resolvedDiscount.reasonCode || 'INVALID_COUPON';
+        err.status = 400;
+        throw err;
+      }
+
+      if (resolvedDiscount.valid && resolvedDiscount.campaign && resolvedDiscount.therapyBreakdown) {
+        appliedCampaign = resolvedDiscount.campaign;
+        discountBreakdown = resolvedDiscount.therapyBreakdown;
+      }
     }
 
-    if (resolvedDiscount.valid && resolvedDiscount.campaign && resolvedDiscount.therapyBreakdown) {
-      appliedCampaign = resolvedDiscount.campaign;
-      discountBreakdown = resolvedDiscount.therapyBreakdown;
-    }
-
-    const finalPayablePaise = discountBreakdown ? discountBreakdown.finalPayablePaise : pricing.totalPaise;
+    const finalPayablePaise = isPaymentBypassed
+      ? 0
+      : (discountBreakdown ? discountBreakdown.finalPayablePaise : pricing.totalPaise);
     const finalPricingSnapshot = discountBreakdown
       ? {
           ...pricing,
@@ -675,10 +684,6 @@ export class SessionBookingService {
     const bookingReference = `IW-BKG-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
     // 5. Create Razorpay order
-    const isPaymentBypassed =
-      process.env.DISABLE_BOOKING_PAYMENTS === 'true' ||
-      process.env.NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS === 'true';
-
     let razorpayOrderId = isPaymentBypassed
       ? `order_test_bypass_${Date.now()}`
       : `order_mock_${Date.now()}`;
@@ -1029,37 +1034,42 @@ export class SessionBookingService {
       }
 
       // 6. Authoritative Pricing Calculation & Server-Side Discount Validation
+      const isBypassMode = TherapyPricingConfig.isBookingPaymentsDisabled();
       const pricing = await this.getAuthoritativePricing(therapistAccountId);
       let appliedCampaign: DiscountCampaign | null = null;
       let discountBreakdown: DiscountedTherapyPricingBreakdown | null = null;
 
-      const codeToValidate = input.couponCode ? DiscountService.normalizeCouponCode(input.couponCode) : '';
-      const resolvedDiscount = await DiscountService.resolveCheckoutDiscount({
-        category: 'therapy',
-        code: codeToValidate || undefined,
-        eligibleAmountPaise: pricing.therapyFeePaise,
-        userId,
-        guestPhone: phoneNumber,
-        guestEmail: email,
-        relationshipId,
-        sessionType: input.sessionType || 'video',
-        isTherapyGstExempt: pricing.isTherapyGstExempt,
-        therapyGstRate: pricing.therapyGstRate,
-      });
+      if (!isBypassMode) {
+        const codeToValidate = input.couponCode ? DiscountService.normalizeCouponCode(input.couponCode) : '';
+        const resolvedDiscount = await DiscountService.resolveCheckoutDiscount({
+          category: 'therapy',
+          code: codeToValidate || undefined,
+          eligibleAmountPaise: pricing.therapyFeePaise,
+          userId,
+          guestPhone: phoneNumber,
+          guestEmail: email,
+          relationshipId,
+          sessionType: input.sessionType || 'video',
+          isTherapyGstExempt: pricing.isTherapyGstExempt,
+          therapyGstRate: pricing.therapyGstRate,
+        });
 
-      if (codeToValidate && (!resolvedDiscount.valid || !resolvedDiscount.campaign || !resolvedDiscount.therapyBreakdown)) {
-        const err: any = new Error(resolvedDiscount.message || 'Invalid coupon code.');
-        err.code = resolvedDiscount.reasonCode || 'INVALID_COUPON';
-        err.status = 400;
-        throw err;
+        if (codeToValidate && (!resolvedDiscount.valid || !resolvedDiscount.campaign || !resolvedDiscount.therapyBreakdown)) {
+          const err: any = new Error(resolvedDiscount.message || 'Invalid coupon code.');
+          err.code = resolvedDiscount.reasonCode || 'INVALID_COUPON';
+          err.status = 400;
+          throw err;
+        }
+
+        if (resolvedDiscount.valid && resolvedDiscount.campaign && resolvedDiscount.therapyBreakdown) {
+          appliedCampaign = resolvedDiscount.campaign;
+          discountBreakdown = resolvedDiscount.therapyBreakdown;
+        }
       }
 
-      if (resolvedDiscount.valid && resolvedDiscount.campaign && resolvedDiscount.therapyBreakdown) {
-        appliedCampaign = resolvedDiscount.campaign;
-        discountBreakdown = resolvedDiscount.therapyBreakdown;
-      }
-
-      const finalPayablePaise = discountBreakdown ? discountBreakdown.finalPayablePaise : pricing.totalPaise;
+      const finalPayablePaise = isBypassMode
+        ? 0
+        : (discountBreakdown ? discountBreakdown.finalPayablePaise : pricing.totalPaise);
       const finalPricingSnapshot = discountBreakdown
         ? {
             ...pricing,

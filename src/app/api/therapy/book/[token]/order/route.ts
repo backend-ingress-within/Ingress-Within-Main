@@ -148,6 +148,36 @@ export async function POST(
       idempotencyKey,
     });
 
+    const isBypass =
+      process.env.DISABLE_BOOKING_PAYMENTS === 'true' ||
+      process.env.NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS === 'true';
+
+    if (isBypass) {
+      const confirmation = await SessionBookingService.verifyAndConfirmGuestPayment({
+        token: token.trim(),
+        bookingId: result.bookingId,
+        razorpayOrderId: result.razorpayOrderId,
+        razorpayPaymentId: `pay_test_bypass_${Date.now()}`,
+        razorpaySignature: 'test_bypass_signature',
+      });
+
+      return NextResponse.json(
+        {
+          success: true,
+          bypassPayment: true,
+          confirmed: true,
+          order: {
+            ...result,
+            bypassPayment: true,
+            confirmed: true,
+          },
+          booking: confirmation.booking,
+          appointment: confirmation.appointment,
+        },
+        { status: 201 }
+      );
+    }
+
     return NextResponse.json(
       {
         success: true,

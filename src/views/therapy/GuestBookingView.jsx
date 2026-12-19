@@ -420,6 +420,17 @@ export default function GuestBookingView({ token }) {
       setCreatedOrder(orderData);
       setHoldExpiresAt(orderData.expiresAt);
 
+      // If server already confirmed via DISABLE_BOOKING_PAYMENTS bypass
+      if (data.confirmed && data.booking) {
+        setConfirmedData({
+          booking: data.booking,
+          appointment: data.appointment || null,
+        });
+        setStep('confirmed');
+        setIsSubmittingOrder(false);
+        return;
+      }
+
       // Check if test bypass order was generated
       if (orderData.razorpayOrderId?.startsWith('order_test_bypass_')) {
         await verifyPayment(
@@ -811,7 +822,7 @@ export default function GuestBookingView({ token }) {
                 <div className="flex justify-between text-[#132A24]/70">
                   <span>Therapy Session Fee (50 min):</span>
                   <span className="font-medium text-[#132A24]">
-                    ₹{(pricing.therapyFeeInr || pricing.subtotalInr).toLocaleString('en-IN')}
+                    ₹{(pricing.therapyFeeInr ?? pricing.subtotalInr ?? 0).toLocaleString('en-IN')}
                   </span>
                 </div>
 
@@ -828,7 +839,7 @@ export default function GuestBookingView({ token }) {
                   <div className="flex justify-between text-[#132A24]/70">
                     <span>Platform Fee (Inclusive of GST):</span>
                     <span className="font-medium text-[#132A24]">
-                      ₹{(pricing.platformFeeInr || 99).toLocaleString('en-IN')}
+                      ₹{(pricing.platformFeeInr ?? 99).toLocaleString('en-IN')}
                     </span>
                   </div>
                   <p className="text-[10px] text-[#132A24]/50 leading-tight">
