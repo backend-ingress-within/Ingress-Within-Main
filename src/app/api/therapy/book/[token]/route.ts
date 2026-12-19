@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '../../../../../lib/db';
 import { RelationshipBookingLinkService } from '../../../../../lib/therapy/relationshipBookingLinkService';
 import { SessionBookingService } from '../../../../../lib/therapy/sessionBookingService';
+import { TherapyPricingConfig } from '../../../../../lib/therapy/therapyPricingConfig';
 import { resolveTherapistPhotoUrl } from '../../../../../lib/therapist/photoUrlResolver';
 import { getClientIp } from '../../../../../utils/ip';
 
@@ -142,6 +143,7 @@ export async function GET(
     // 5. Construct sanitized response DTO (zero client/relationship ID disclosure)
     const sanitizedResponse = {
       success: true,
+      paymentsDisabled: TherapyPricingConfig.isBookingPaymentsDisabled(),
       practitioner: {
         name: profile?.full_name || 'Assigned Therapist',
         title: profile?.title || 'Consultant Psychologist',

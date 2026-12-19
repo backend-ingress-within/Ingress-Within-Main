@@ -421,12 +421,10 @@ export default function GuestBookingView({ token }) {
       setHoldExpiresAt(orderData.expiresAt);
 
       // If server already confirmed via DISABLE_BOOKING_PAYMENTS bypass
-      if (data.confirmed && data.booking) {
-        setConfirmedData({
-          booking: data.booking,
-          appointment: data.appointment || null,
-        });
-        setStep('confirmed');
+      if (data.confirmed && data.appointment) {
+        setConfirmedAppointment(data.appointment);
+        setCreatedOrder(null);
+        setHoldExpiresAt(null);
         setIsSubmittingOrder(false);
         return;
       }
@@ -1273,7 +1271,11 @@ export default function GuestBookingView({ token }) {
                                 <>
                                   <Lock className="w-4 h-4" />
                                   <span>
-                                    Reserve Slot &amp; Pay ₹{(appliedCoupon?.pricing?.finalPayableInr ?? pricing.totalInr).toLocaleString('en-IN')}
+                                    {bookingData?.paymentsDisabled ||
+                                    process.env.NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS === 'true' ||
+                                    pricing.totalInr === 0
+                                      ? 'Confirm Test Booking (No Charge)'
+                                      : `Reserve Slot & Pay ₹${(appliedCoupon?.pricing?.finalPayableInr ?? pricing.totalInr).toLocaleString('en-IN')}`}
                                   </span>
                                   <ChevronRight className="w-4 h-4 ml-1" />
                                 </>

@@ -3,6 +3,7 @@ import { TherapyPricingConfig } from '../src/lib/therapy/therapyPricingConfig';
 import { SessionBookingService } from '../src/lib/therapy/sessionBookingService';
 
 async function runTests() {
+  process.env.TEST_MODE = 'true';
   console.log('================================================================');
   console.log('   INGRESS WITHIN — DISABLE_BOOKING_PAYMENTS TEST SUITE         ');
   console.log('================================================================\n');

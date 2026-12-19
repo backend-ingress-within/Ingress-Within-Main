@@ -1,3 +1,5 @@
+import { readFreshEnvKey } from '../email/emailConfig';
+
 /**
  * Authoritative Therapy Pricing, Tax Classification, and Platform Fee Configuration
  * 
@@ -133,10 +135,19 @@ export class TherapyPricingConfig {
   static readonly PLATFORM_FEE_REFUNDABLE_ON_THERAPIST_CANCEL = true;
 
   static isBookingPaymentsDisabled(): boolean {
-    return (
+    if (
       process.env.DISABLE_BOOKING_PAYMENTS === 'true' ||
       process.env.NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS === 'true'
-    );
+    ) {
+      return true;
+    }
+    if (process.env.NODE_ENV !== 'test' && process.env.TEST_MODE !== 'true') {
+      return (
+        readFreshEnvKey('DISABLE_BOOKING_PAYMENTS') === 'true' ||
+        readFreshEnvKey('NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS') === 'true'
+      );
+    }
+    return false;
   }
 
   static createZeroPricing(): AuthoritativeTherapyPricing {

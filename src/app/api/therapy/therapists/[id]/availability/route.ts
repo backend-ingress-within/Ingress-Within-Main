@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SessionBookingService } from '../../../../../../lib/therapy/sessionBookingService';
+import { TherapyPricingConfig } from '../../../../../../lib/therapy/therapyPricingConfig';
 
 export async function GET(
   request: NextRequest,
@@ -23,6 +24,7 @@ export async function GET(
       therapistId,
       startDate,
       endDate,
+      paymentsDisabled: TherapyPricingConfig.isBookingPaymentsDisabled(),
       pricing,
       slots,
     });
