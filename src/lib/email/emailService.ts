@@ -609,17 +609,13 @@ export class EmailService {
     // Client WhatsApp booking confirmation (non-blocking, only when WHATSAPP_ENABLED=true)
     if (getWhatsappConfig().enabled && data.clientId) {
       try {
-        const { data: userRow } = await supabase
-          .from('users')
-          .select('phone_number')
-          .eq('id', data.clientId)
-          .maybeSingle();
-        if (userRow?.phone_number) {
+        const resolved = await Msg91WhatsappService.resolveClientPhoneAndName(data.clientId);
+        if (resolved.phone) {
           await Msg91WhatsappService.sendBookingConfirmationWhatsapp({
             bookingId: data.bookingId || data.appointmentId,
             userId: data.clientId,
-            phone: userRow.phone_number,
-            clientName: data.clientName,
+            phone: resolved.phone,
+            clientName: data.clientName || resolved.firstName,
             therapistName: data.therapistName || 'your therapist',
             slotStart: data.scheduledStart,
             joinUrl: data.googleMeetUrl,

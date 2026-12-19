@@ -14,18 +14,35 @@ export async function GET(request: NextRequest) {
   try {
     await requireAuthorizedAdmin(request);
     const cfg = getWhatsappConfig();
+    const statusFilter = request.nextUrl.searchParams.get('status') || 'all';
 
-    let recentDeliveries: any[] = [];
+    let allDeliveries: any[] = [];
     try {
       const { data } = await supabase
         .from('whatsapp_deliveries')
-        .select('id, event_type, recipient_phone, template_name, provider, status, last_error, sent_at, delivered_at, read_at, created_at')
+        .select(
+          'id, event_type, recipient_phone, booking_id, template_name, provider, msg91_request_id, status, attempt_count, last_error, sent_at, delivered_at, read_at, created_at'
+        )
         .order('created_at', { ascending: false })
-        .limit(30);
-      if (Array.isArray(data)) recentDeliveries = data;
+        .limit(100);
+      if (Array.isArray(data)) allDeliveries = data;
     } catch {
       // Table may not be migrated yet
     }
+
+    const stats = {
+      total: allDeliveries.length,
+      sent: allDeliveries.filter((d) => d.status === 'sent').length,
+      delivered: allDeliveries.filter((d) => d.status === 'delivered').length,
+      read: allDeliveries.filter((d) => d.status === 'read').length,
+      skipped: allDeliveries.filter((d) => d.status === 'skipped').length,
+      failed: allDeliveries.filter((d) => d.status === 'failed').length,
+    };
+
+    const recentDeliveries =
+      statusFilter !== 'all'
+        ? allDeliveries.filter((d) => d.status === statusFilter)
+        : allDeliveries;
 
     return NextResponse.json({
       success: true,
@@ -39,6 +56,7 @@ export async function GET(request: NextRequest) {
           : null,
         templates: cfg.templates,
       },
+      stats,
       recentDeliveries,
     });
   } catch (err: any) {

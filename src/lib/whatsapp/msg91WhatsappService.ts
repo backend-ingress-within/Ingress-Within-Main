@@ -122,6 +122,52 @@ export class Msg91WhatsappService {
   }
 
   /**
+   * Resolves a client's phone number and first name across users, therapy_client_accounts,
+   * profiles, and optional booking metadata.
+   */
+  public static async resolveClientPhoneAndName(
+    userId?: string | null,
+    bookingMetadata?: Record<string, any> | null
+  ): Promise<{ phone: string | null; firstName: string }> {
+    let phone: string | null =
+      bookingMetadata?.guest_phone || bookingMetadata?.phone || null;
+    let fullName: string | null =
+      bookingMetadata?.guest_name || bookingMetadata?.client_name || null;
+
+    if (userId) {
+      try {
+        const [{ data: u }, { data: tc }, { data: p }] = await Promise.all([
+          supabase.from('users').select('phone_number, name').eq('id', userId).maybeSingle(),
+          supabase
+            .from('therapy_client_accounts')
+            .select('phone_number, full_name')
+            .eq('user_id', userId)
+            .maybeSingle(),
+          supabase.from('profiles').select('full_name').eq('user_id', userId).maybeSingle(),
+        ]);
+
+        if (!phone) phone = tc?.phone_number || u?.phone_number || null;
+        if (!fullName) fullName = tc?.full_name || p?.full_name || (u as any)?.name || null;
+
+        if (!phone) {
+          const { data: tcById } = await supabase
+            .from('therapy_client_accounts')
+            .select('phone_number, full_name')
+            .eq('id', userId)
+            .maybeSingle();
+          if (tcById?.phone_number) phone = tcById.phone_number;
+          if (!fullName && tcById?.full_name) fullName = tcById.full_name;
+        }
+      } catch {
+        // Non-fatal fallback
+      }
+    }
+
+    const firstName = (fullName || 'there').trim().split(/\s+/)[0] || 'there';
+    return { phone, firstName };
+  }
+
+  /**
    * Formats a UTC timestamp into human-readable IST date & time for reminders.
    */
   public static formatIstDateTime(isoDate: string): { dateLabel: string; timeLabel: string } {
@@ -411,6 +457,7 @@ export class Msg91WhatsappService {
         booking_status,
         payment_status,
         appointment_id,
+        metadata,
         users:user_id (
           phone_number,
           profiles:profiles (full_name)
@@ -457,9 +504,14 @@ export class Msg91WhatsappService {
         ? b.therapist_clinical_appointments[0]
         : b.therapist_clinical_appointments;
 
-      const clientName = (profileObj?.full_name || 'there').split(' ')[0];
+      let clientName = (profileObj?.full_name || 'there').split(' ')[0];
       const therapistName = therapistProf?.full_name || 'your therapist';
-      const phone = userObj?.phone_number || null;
+      let phone = userObj?.phone_number || null;
+      if (!phone || clientName === 'there') {
+        const resolved = await this.resolveClientPhoneAndName(b.user_id, b.metadata);
+        if (!phone) phone = resolved.phone;
+        if (clientName === 'there') clientName = resolved.firstName;
+      }
       const { dateLabel, timeLabel } = this.formatIstDateTime(b.slot_start);
       const joinUrl = apptObj?.google_meet_url || 'https://therapy.ingresswithin.com';
       const rescheduleUrl = `https://therapy.ingresswithin.com?tab=sessions&action=reschedule&booking=${b.id}`;
