@@ -48,7 +48,7 @@ export default function TherapyBookingFlow({
   const [isCreatingOrder, setIsCreatingOrder] = useState(false);
   const [bookingOrder, setBookingOrder] = useState(null);
   const [authoritativePricing, setAuthoritativePricing] = useState(null);
-  const [serverPaymentsDisabled, setServerPaymentsDisabled] = useState(false);
+  const [serverPaymentsDisabled, setServerPaymentsDisabled] = useState(null);
   const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [confirmedData, setConfirmedData] = useState(null);
 
@@ -138,10 +138,10 @@ export default function TherapyBookingFlow({
 
   // Authoritative Pricing & Developer Test Mode
   const isPaymentDisabled =
-    process.env.NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS === 'true' ||
-    process.env.DISABLE_BOOKING_PAYMENTS === 'true' ||
-    serverPaymentsDisabled ||
-    (authoritativePricing?.totalInr === 0 && authoritativePricing?.platformFeeInr === 0);
+    serverPaymentsDisabled !== null
+      ? serverPaymentsDisabled
+      : (process.env.NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS === 'true' ||
+        process.env.DISABLE_BOOKING_PAYMENTS === 'true');
 
   const therapyFee = isPaymentDisabled
     ? 0

@@ -135,6 +135,9 @@ export class TherapyPricingConfig {
   static readonly PLATFORM_FEE_REFUNDABLE_ON_THERAPIST_CANCEL = true;
 
   static isBookingPaymentsDisabled(): boolean {
+    if (process.env.DISABLE_BOOKING_PAYMENTS === 'false') {
+      return false;
+    }
     if (
       process.env.DISABLE_BOOKING_PAYMENTS === 'true' ||
       process.env.NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS === 'true'
@@ -142,8 +145,12 @@ export class TherapyPricingConfig {
       return true;
     }
     if (process.env.NODE_ENV !== 'test' && process.env.TEST_MODE !== 'true') {
+      const diskDisable = readFreshEnvKey('DISABLE_BOOKING_PAYMENTS');
+      if (diskDisable === 'false') {
+        return false;
+      }
       return (
-        readFreshEnvKey('DISABLE_BOOKING_PAYMENTS') === 'true' ||
+        diskDisable === 'true' ||
         readFreshEnvKey('NEXT_PUBLIC_DISABLE_BOOKING_PAYMENTS') === 'true'
       );
     }
