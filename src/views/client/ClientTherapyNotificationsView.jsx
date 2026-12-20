@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Clock,
   Sparkles,
+  MessageCircle,
 } from 'lucide-react';
 
 export default function ClientTherapyNotificationsView({
@@ -23,7 +24,7 @@ export default function ClientTherapyNotificationsView({
   unreadCount = 0,
   loading = false,
   error = null,
-  preferences = { smsReminders: true, whatsappReminders: false, digestFrequency: 'daily' },
+  preferences = { smsReminders: true, whatsappReminders: true, digestFrequency: 'daily' },
   loadingPreferences = false,
   onRefresh,
   onMarkAsRead,
@@ -118,7 +119,34 @@ export default function ClientTherapyNotificationsView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {onUpdatePreferences && (
+            <button
+              type="button"
+              disabled={savingPreferences || loadingPreferences}
+              onClick={async () => {
+                const nextVal = !prefForm.whatsappReminders;
+                const updated = { ...prefForm, whatsappReminders: nextVal };
+                setPrefForm(updated);
+                setSavingPreferences(true);
+                try {
+                  await onUpdatePreferences(updated);
+                } finally {
+                  setSavingPreferences(false);
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-2xs disabled:opacity-60 ${
+                prefForm.whatsappReminders
+                  ? 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100'
+                  : 'bg-stone-100 text-stone-600 border-stone-200 hover:bg-stone-200/70'
+              }`}
+              title="Toggle automated WhatsApp session reminders"
+            >
+              <MessageCircle size={13} className={prefForm.whatsappReminders ? 'text-emerald-700' : 'text-stone-400'} />
+              <span>WhatsApp Reminders: {prefForm.whatsappReminders ? 'ON' : 'OFF'}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setShowPreferencesPanel(!showPreferencesPanel)}
@@ -218,9 +246,9 @@ export default function ClientTherapyNotificationsView({
                 className="mt-0.5 rounded text-emerald-800 focus:ring-emerald-700 h-4 w-4"
               />
               <div className="space-y-1">
-                <span className="text-xs font-bold text-[#132A24] block">WhatsApp Alerts</span>
+                <span className="text-xs font-bold text-[#132A24] block">WhatsApp Reminders</span>
                 <span className="text-[11px] text-[#66747A] leading-relaxed block">
-                  Receive session updates and calendar links via WhatsApp.
+                  Receive booking confirmations, 36-hour reschedule reminders, and 1-hour session alerts via WhatsApp.
                 </span>
               </div>
             </label>

@@ -394,7 +394,7 @@ export class ClientNotificationService {
   static async getPreferences(userId: string): Promise<ClientNotificationPreferences> {
     const defaultPrefs: ClientNotificationPreferences = {
       smsReminders: true,
-      whatsappReminders: false,
+      whatsappReminders: true,
       digestFrequency: 'daily',
       updatedAt: new Date().toISOString(),
     };
@@ -469,7 +469,7 @@ export class ClientNotificationService {
           .insert({
             user_id: userId,
             sms_reminders: updatePayload.sms_reminders ?? true,
-            whatsapp_reminders: updatePayload.whatsapp_reminders ?? false,
+            whatsapp_reminders: updatePayload.whatsapp_reminders ?? true,
             digest_frequency: updatePayload.digest_frequency ?? 'daily',
             updated_at: updatePayload.updated_at,
           });

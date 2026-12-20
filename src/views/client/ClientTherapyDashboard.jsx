@@ -141,7 +141,7 @@ export default function ClientTherapyDashboard({
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
   const [notificationPreferences, setNotificationPreferences] = useState({
     smsReminders: true,
-    whatsappReminders: false,
+    whatsappReminders: true,
     digestFrequency: 'daily',
   });
   const [loadingNotificationPreferences, setLoadingNotificationPreferences] = useState(false);

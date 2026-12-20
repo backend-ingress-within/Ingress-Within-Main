@@ -582,6 +582,7 @@ export class Msg91WhatsappService {
       recipientPhone: params.phone,
       recipientUserId: params.userId,
       bookingId: params.bookingId,
+      bypassOptInCheck: true,
       bodyParams: [
         firstName,
         params.therapistName,
@@ -607,6 +608,7 @@ export class Msg91WhatsappService {
       idempotencyKey: `booking_link_sent:${params.relationshipId}:${params.bookingUrl.slice(-12)}`,
       recipientPhone: params.phone,
       recipientUserId: params.userId,
+      bypassOptInCheck: true,
       bodyParams: [firstName, params.therapistName, params.bookingUrl],
     });
   }
