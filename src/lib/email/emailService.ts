@@ -574,57 +574,69 @@ export class EmailService {
     clientId?: string;
     therapistId?: string;
   }) {
-    // Client
-    await this.sendEmail({
-      eventType: EmailEvents.SESSION_CONFIRMED,
-      recipient: { email: data.clientEmail, name: data.clientName, type: 'client' },
-      templateKey: 'session_confirmed',
-      templateData: {
-        recipientName: data.clientName,
-        otherPartyName: data.therapistName || 'Your Therapist',
-        scheduledStart: data.scheduledStart,
-        googleMeetUrl: data.googleMeetUrl,
-        bookingReference: data.bookingReference || data.appointmentId.substring(0, 8).toUpperCase(),
-      },
-      entityType: 'appointment',
-      entityId: data.appointmentId,
-    });
-
-    // Therapist
-    await this.sendEmail({
-      eventType: EmailEvents.SESSION_CONFIRMED,
-      recipient: { email: data.therapistEmail, name: data.therapistName, type: 'therapist' },
-      templateKey: 'session_confirmed',
-      templateData: {
-        recipientName: data.therapistName,
-        otherPartyName: data.clientName || 'Your Client',
-        scheduledStart: data.scheduledStart,
-        googleMeetUrl: data.googleMeetUrl,
-        bookingReference: data.bookingReference || data.appointmentId.substring(0, 8).toUpperCase(),
-      },
-      entityType: 'appointment',
-      entityId: data.appointmentId,
-    });
-
-    // Client WhatsApp booking confirmation (non-blocking, only when WHATSAPP_ENABLED=true)
-    if (getWhatsappConfig().enabled && data.clientId) {
+    const waTask = (async () => {
+      const waCfg = getWhatsappConfig();
+      if (!waCfg.enabled) {
+        console.warn('[EmailService] Skipping WhatsApp confirmation: WHATSAPP_ENABLED/config inactive.');
+        return;
+      }
+      if (!data.clientId) {
+        console.warn('[EmailService] Skipping WhatsApp confirmation: missing clientId.');
+        return;
+      }
       try {
         const resolved = await Msg91WhatsappService.resolveClientPhoneAndName(data.clientId);
-        if (resolved.phone) {
-          await Msg91WhatsappService.sendBookingConfirmationWhatsapp({
-            bookingId: data.bookingId || data.appointmentId,
-            userId: data.clientId,
-            phone: resolved.phone,
-            clientName: data.clientName || resolved.firstName,
-            therapistName: data.therapistName || 'your therapist',
-            slotStart: data.scheduledStart,
-            joinUrl: data.googleMeetUrl,
-          });
+        if (!resolved.phone) {
+          console.warn(`[EmailService] Skipping WhatsApp confirmation: no phone found for clientId=${data.clientId}`);
+          return;
         }
+        await Msg91WhatsappService.sendBookingConfirmationWhatsapp({
+          bookingId: data.bookingId || data.appointmentId,
+          userId: data.clientId,
+          phone: resolved.phone,
+          clientName: data.clientName || resolved.firstName,
+          therapistName: data.therapistName || 'your therapist',
+          slotStart: data.scheduledStart,
+          joinUrl: data.googleMeetUrl,
+        });
       } catch (waErr) {
         console.warn('[EmailService] Non-blocking WhatsApp confirmation notice:', waErr);
       }
-    }
+    })();
+
+    // Client
+    await Promise.all([
+      this.sendEmail({
+        eventType: EmailEvents.SESSION_CONFIRMED,
+        recipient: { email: data.clientEmail, name: data.clientName, type: 'client' },
+        templateKey: 'session_confirmed',
+        templateData: {
+          recipientName: data.clientName,
+          otherPartyName: data.therapistName || 'Your Therapist',
+          scheduledStart: data.scheduledStart,
+          googleMeetUrl: data.googleMeetUrl,
+          bookingReference: data.bookingReference || data.appointmentId.substring(0, 8).toUpperCase(),
+        },
+        entityType: 'appointment',
+        entityId: data.appointmentId,
+      }),
+      // Therapist
+      this.sendEmail({
+        eventType: EmailEvents.SESSION_CONFIRMED,
+        recipient: { email: data.therapistEmail, name: data.therapistName, type: 'therapist' },
+        templateKey: 'session_confirmed',
+        templateData: {
+          recipientName: data.therapistName,
+          otherPartyName: data.clientName || 'Your Client',
+          scheduledStart: data.scheduledStart,
+          googleMeetUrl: data.googleMeetUrl,
+          bookingReference: data.bookingReference || data.appointmentId.substring(0, 8).toUpperCase(),
+        },
+        entityType: 'appointment',
+        entityId: data.appointmentId,
+      }),
+      waTask,
+    ]);
   }
 
   /**
