@@ -18,19 +18,15 @@ export default function V3Header() {
   return (
     <header className="nav">
       <div className="wrap">
-        <Link className="logo v3-logo" href="/v3" aria-label="Ingress Within, home">
+        <Link className="logo" href="/v3" aria-label="Ingress Within, home">
           <img
-            className="v3-logo-mark"
             src="/v3/assets/iw-mark.png"
-            width={40}
-            height={40}
+            width={36}
+            height={36}
             alt=""
           />
-          <span className="v3-logo-text">
-            <span className="v3-logo-wordmark">
-              Ingress <b>Within</b>
-            </span>
-            <span className="v3-logo-tagline">Understand. Grow. Continue</span>
+          <span>
+            Ingress <b>Within</b>
           </span>
         </Link>
         <nav aria-label="Page sections">
@@ -50,14 +46,24 @@ export default function V3Header() {
             })}
           </ul>
         </nav>
-        <a
-          className="btn small"
-          href="#v3-placeholder"
-          data-v3-placeholder="https://YOUR-CALL-REQUEST-LINK"
-          rel="noopener"
-        >
-          Book a free call
-        </a>
+        <div className="nav-actions">
+          <a
+            className="btn plum small"
+            href="https://app.ingresswithin.com/login"
+            aria-label="Self Help Login"
+            data-v3-self-help-login="true"
+          >
+            Self Help Login
+          </a>
+          <a
+            className="btn small"
+            href="#v3-placeholder"
+            data-v3-placeholder="https://YOUR-CALL-REQUEST-LINK"
+            rel="noopener"
+          >
+            Book a free call
+          </a>
+        </div>
       </div>
     </header>
   );

@@ -56,6 +56,7 @@ import {
   ClipboardList,
   Tag,
   MessageCircle,
+  Globe,
 } from 'lucide-react';
 import ApiTrafficCenterView from './ApiTrafficCenterView';
 import AnalyticsDashboardView from './AnalyticsDashboardView';
@@ -65,6 +66,7 @@ import ManualMatchingReviewsView from './ManualMatchingReviewsView';
 import LeadPipelineView from './LeadPipelineView';
 import DiscountCodesView from './DiscountCodesView';
 import WhatsappRemindersTab from '../../components/admin/WhatsappRemindersTab';
+import WebsiteManagementView from '../../components/admin/WebsiteManagementView';
 
 export default function AdminDashboardShell({ admin, onLogout, initialTab = 'overview' }) {
   const [activeTab, setActiveTab] = useState(() => {
@@ -398,6 +400,7 @@ export default function AdminDashboardShell({ admin, onLogout, initialTab = 'ove
     { id: 'webhooks', label: 'Webhook Monitor', icon: Webhook },
     { id: 'emails', label: 'Email Deliveries', icon: Mail },
     { id: 'whatsapp', label: 'WhatsApp Reminders', icon: MessageCircle },
+    { id: 'website-management', label: 'Website Management', icon: Globe },
     { id: 'feedback', label: 'Feedback & Bug Reports', icon: MessageSquare, badge: feedbackData?.counts?.new || undefined },
     { id: 'audit-logs', label: 'Audit Trail', icon: FileSpreadsheet },
     { id: 'security', label: 'Admin Security', icon: Lock },
@@ -3411,6 +3414,8 @@ export default function AdminDashboardShell({ admin, onLogout, initialTab = 'ove
           {/* TAB 12B: WHATSAPP REMINDERS & MSG91 DELIVERY LOGS */}
           {/* ========================================================================= */}
           {activeTab === 'whatsapp' && <WhatsappRemindersTab />}
+
+          {activeTab === 'website-management' && <WebsiteManagementView />}
 
           {/* ========================================================================= */}
           {/* TAB 12: EMAIL DELIVERIES & TRANSACTIONAL AUDIT */}

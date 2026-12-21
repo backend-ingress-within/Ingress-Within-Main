@@ -7,10 +7,13 @@ export default function V3Footer() {
       <div className="wrap">
         <div className="fgrid">
           <div className="fbrand">
-            <Link className="logo" href="/v3">
-              <img src="/v3/assets/iw-mark.png" width={40} height={40} alt="" />
-              <span>
-                Ingress <b>Within</b>
+            <Link className="logo v3-footer-logo" href="/v3" aria-label="Ingress Within, home">
+              <img src="/v3/assets/iw-mark.png" width={46} height={46} alt="" />
+              <span className="v3-footer-logo-text">
+                <span className="v3-footer-logo-wordmark">
+                  Ingress <b>Within</b>
+                </span>
+                <span className="v3-footer-logo-tagline">Understand. Grow. Continue</span>
               </span>
             </Link>
             <p>Therapy, self-help and tools to understand your patterns, at your own pace.</p>

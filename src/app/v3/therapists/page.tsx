@@ -1,7 +1,10 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import { V3_PAGES_HTML } from '../../../components/v3/data/v3PagesHtml';
-import V3TherapistsInteractive from '../../../components/v3/V3TherapistsInteractive';
+import V3TherapistsCatalog from '../../../components/v3/V3TherapistsCatalog';
+import { V3TherapistProfileService } from '../../../lib/v3/v3TherapistProfileService';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: "Our Therapists and How We Choose Them | Ingress Within",
@@ -22,11 +25,26 @@ export const metadata: Metadata = {
   },
 };
 
-export default function V3TherapistsPage() {
+export default async function V3TherapistsPage() {
+  const initialData = await V3TherapistProfileService.listPublicTherapists({
+    page: 1,
+    limit: 6,
+  });
+
+  const rawHtml = V3_PAGES_HTML.therapists;
+  const browseStart = rawHtml.indexOf('<section class="band" id="browse"');
+  const processStart = rawHtml.indexOf('<section class="band" id="process"');
+
+  const topHtml =
+    browseStart > -1 ? rawHtml.slice(0, browseStart) : '<main id="main">';
+  const bottomHtml =
+    processStart > -1 ? rawHtml.slice(processStart) : '</main>';
+
   return (
     <>
-      <div dangerouslySetInnerHTML={{ __html: V3_PAGES_HTML.therapists }} />
-      <V3TherapistsInteractive />
+      <div dangerouslySetInnerHTML={{ __html: topHtml }} />
+      <V3TherapistsCatalog initialData={initialData} />
+      <div dangerouslySetInnerHTML={{ __html: bottomHtml }} />
     </>
   );
 }

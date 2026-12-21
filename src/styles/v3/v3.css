@@ -1470,22 +1470,23 @@
 .v3-site .foot ul a:hover,.v3-site .foot ul a:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:4px}
 .v3-site .foot .fine{margin-top:34px;padding-top:20px;border-top:1px solid rgba(246,241,234,.22);font-size:.82rem;line-height:1.6;color:rgba(246,241,234,.84)}
 
-/* Responsive V3 Header Logo (full lockup + tagline on desktop, compact text-only on mobile) */
-.v3-site .nav .wrap{height:72px}
-.v3-site .v3-logo{display:inline-flex;align-items:center;gap:11px;text-decoration:none;flex-shrink:0}
-.v3-site .v3-logo-mark{width:40px;height:40px;object-fit:contain;flex-shrink:0;display:block}
-.v3-site .v3-logo-text{display:flex;flex-direction:column;line-height:1.1}
-.v3-site .v3-logo-wordmark{font-family:var(--font-v3-serif),"Newsreader",Georgia,serif;font-size:1.22rem;font-weight:500;color:var(--forest);letter-spacing:-.01em}
-.v3-site .v3-logo-wordmark b{color:var(--plum);font-weight:500}
-.v3-site .v3-logo-tagline{font-family:var(--font-v3-sans),"Hanken Grotesk",system-ui,sans-serif;font-size:.69rem;font-weight:500;letter-spacing:.03em;color:var(--forest);opacity:.82;margin-top:2px;white-space:nowrap}
+/* V3 Header Actions & Full Logo in Footer */
+.v3-site .nav .wrap{height:auto;min-height:68px;padding-top:10px;padding-bottom:10px}
+.v3-site .nav-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.v3-site .v3-footer-logo{display:inline-flex;align-items:center;gap:12px;text-decoration:none}
+.v3-site .v3-footer-logo img{width:46px;height:46px;object-fit:contain;background:var(--cream);border-radius:12px;padding:4px;flex-shrink:0}
+.v3-site .v3-footer-logo-text{display:flex;flex-direction:column;line-height:1.12}
+.v3-site .v3-footer-logo-wordmark{font-family:var(--font-v3-serif),"Newsreader",Georgia,serif;font-size:1.3rem;font-weight:500;color:var(--cream);letter-spacing:-.01em}
+.v3-site .v3-footer-logo-wordmark b{color:var(--cream);font-weight:600}
+.v3-site .v3-footer-logo-tagline{font-family:var(--font-v3-sans),"Hanken Grotesk",system-ui,sans-serif;font-size:.74rem;font-weight:500;letter-spacing:.04em;color:rgba(246,241,234,.9);margin-top:3px}
 
 /* Hero CTA alignment */
 .v3-site .hero .cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 
 @media (max-width:760px){
-  .v3-site .nav .wrap{height:64px}
-  .v3-site .v3-logo-mark,.v3-site .v3-logo-tagline{display:none}
-  .v3-site .v3-logo-wordmark{font-size:1.12rem}
+  .v3-site .nav .wrap{min-height:60px;flex-wrap:wrap;gap:8px}
+  .v3-site .nav-actions{gap:6px;margin-left:auto}
+  .v3-site .nav-actions .btn.small{padding:7px 11px;font-size:.78rem}
   .v3-site .fgrid{grid-template-columns:1fr;gap:28px}
   .v3-site .foot{padding:42px 0 30px}
 }
