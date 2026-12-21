@@ -1450,3 +1450,25 @@
 @media (max-width:560px){.v3-site #process .beliefs{grid-template-columns:1fr}.v3-site #process .pcard{grid-template-columns:72px 1fr}}
 .v3-site .soonpill{white-space:normal}
 
+
+
+/* V3 Navbar Active Tab Indicator & Footer Layout */
+.v3-site .nav ul a{position:relative;display:inline-block;padding:8px 2px;transition:color .15s ease}
+.v3-site .nav ul a[aria-current="page"]{color:var(--forest);font-weight:600}
+.v3-site .nav ul a::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2.5px;border-radius:999px;background:var(--plum);transform:scaleX(0);transform-origin:center;transition:transform .2s ease}
+.v3-site .nav ul a:hover::after,.v3-site .nav ul a[aria-current="page"]::after{transform:scaleX(1)}
+
+.v3-site .foot{background:#EFE9E0;border-top:1px solid var(--line);padding:56px 0 38px;margin-top:0}
+.v3-site .fgrid{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:40px;align-items:start}
+.v3-site .fbrand .logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--forest);font-weight:600;font-size:1.05rem}
+.v3-site .fbrand p{margin-top:12px;font-size:.93rem;line-height:1.55;color:var(--ink-soft);opacity:.85;max-width:34ch}
+.v3-site .foot h2{font-family:var(--font-v3-sans),"Hanken Grotesk",system-ui,sans-serif;font-size:.76rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--forest);margin:0 0 14px;line-height:1.3}
+.v3-site .foot ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.v3-site .foot ul a{color:var(--ink-soft);text-decoration:none;font-size:.94rem;transition:color .15s ease}
+.v3-site .foot ul a:hover{color:var(--plum);text-decoration:underline;text-underline-offset:4px}
+.v3-site .foot .fine{margin-top:34px;padding-top:20px;border-top:1px solid var(--line);font-size:.82rem;line-height:1.6;color:var(--ink-soft);opacity:.8}
+
+@media (max-width:760px){
+  .v3-site .fgrid{grid-template-columns:1fr;gap:28px}
+  .v3-site .foot{padding:42px 0 30px}
+}
