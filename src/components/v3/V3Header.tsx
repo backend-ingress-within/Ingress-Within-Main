@@ -18,10 +18,19 @@ export default function V3Header() {
   return (
     <header className="nav">
       <div className="wrap">
-        <Link className="logo" href="/v3" aria-label="Ingress Within, home">
-          <img src="/v3/assets/iw-mark.png" width={40} height={40} alt="" />
-          <span>
-            Ingress <b>Within</b>
+        <Link className="logo v3-logo" href="/v3" aria-label="Ingress Within, home">
+          <img
+            className="v3-logo-mark"
+            src="/v3/assets/iw-mark.png"
+            width={40}
+            height={40}
+            alt=""
+          />
+          <span className="v3-logo-text">
+            <span className="v3-logo-wordmark">
+              Ingress <b>Within</b>
+            </span>
+            <span className="v3-logo-tagline">Understand. Grow. Continue</span>
           </span>
         </Link>
         <nav aria-label="Page sections">

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { getSubdomainUrl } from '../../config/subdomains';
 
 /**
  * Client-side runtime for V3 pages:
@@ -89,6 +90,12 @@ export default function V3Runtime() {
         setPlaceholderNotice(
           `Preview placeholder link (${placeholder}) — will be connected to the final destination before launch.`
         );
+        return;
+      }
+
+      if (anchor.getAttribute('data-v3-self-help-login') === 'true') {
+        e.preventDefault();
+        window.location.href = getSubdomainUrl('app', '/login');
         return;
       }
 

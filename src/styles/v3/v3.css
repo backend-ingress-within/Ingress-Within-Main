@@ -1458,17 +1458,34 @@
 .v3-site .nav ul a::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2.5px;border-radius:999px;background:var(--plum);transform:scaleX(0);transform-origin:center;transition:transform .2s ease}
 .v3-site .nav ul a:hover::after,.v3-site .nav ul a[aria-current="page"]::after{transform:scaleX(1)}
 
-.v3-site .foot{background:#EFE9E0;border-top:1px solid var(--line);padding:56px 0 38px;margin-top:0}
+.v3-site .foot{background:var(--plum);color:var(--cream);border-top:1px solid rgba(246,241,234,.22);padding:56px 0 38px;margin-top:0}
 .v3-site .fgrid{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:40px;align-items:start}
-.v3-site .fbrand .logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--forest);font-weight:600;font-size:1.05rem}
-.v3-site .fbrand p{margin-top:12px;font-size:.93rem;line-height:1.55;color:var(--ink-soft);opacity:.85;max-width:34ch}
-.v3-site .foot h2{font-family:var(--font-v3-sans),"Hanken Grotesk",system-ui,sans-serif;font-size:.76rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--forest);margin:0 0 14px;line-height:1.3}
+.v3-site .fbrand .logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--cream);font-weight:600;font-size:1.08rem}
+.v3-site .fbrand .logo img{background:var(--cream);border-radius:10px;padding:3px;flex-shrink:0}
+.v3-site .fbrand .logo b{color:var(--cream);font-weight:600}
+.v3-site .fbrand p{margin-top:12px;font-size:.93rem;line-height:1.55;color:rgba(246,241,234,.88);max-width:34ch}
+.v3-site .foot h2{font-family:var(--font-v3-sans),"Hanken Grotesk",system-ui,sans-serif;font-size:.76rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--cream);margin:0 0 14px;line-height:1.3}
 .v3-site .foot ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.v3-site .foot ul a{color:var(--ink-soft);text-decoration:none;font-size:.94rem;transition:color .15s ease}
-.v3-site .foot ul a:hover{color:var(--plum);text-decoration:underline;text-underline-offset:4px}
-.v3-site .foot .fine{margin-top:34px;padding-top:20px;border-top:1px solid var(--line);font-size:.82rem;line-height:1.6;color:var(--ink-soft);opacity:.8}
+.v3-site .foot ul a{color:rgba(246,241,234,.9);text-decoration:none;font-size:.94rem;transition:color .15s ease,opacity .15s ease}
+.v3-site .foot ul a:hover,.v3-site .foot ul a:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:4px}
+.v3-site .foot .fine{margin-top:34px;padding-top:20px;border-top:1px solid rgba(246,241,234,.22);font-size:.82rem;line-height:1.6;color:rgba(246,241,234,.84)}
+
+/* Responsive V3 Header Logo (full lockup + tagline on desktop, compact text-only on mobile) */
+.v3-site .nav .wrap{height:72px}
+.v3-site .v3-logo{display:inline-flex;align-items:center;gap:11px;text-decoration:none;flex-shrink:0}
+.v3-site .v3-logo-mark{width:40px;height:40px;object-fit:contain;flex-shrink:0;display:block}
+.v3-site .v3-logo-text{display:flex;flex-direction:column;line-height:1.1}
+.v3-site .v3-logo-wordmark{font-family:var(--font-v3-serif),"Newsreader",Georgia,serif;font-size:1.22rem;font-weight:500;color:var(--forest);letter-spacing:-.01em}
+.v3-site .v3-logo-wordmark b{color:var(--plum);font-weight:500}
+.v3-site .v3-logo-tagline{font-family:var(--font-v3-sans),"Hanken Grotesk",system-ui,sans-serif;font-size:.69rem;font-weight:500;letter-spacing:.03em;color:var(--forest);opacity:.82;margin-top:2px;white-space:nowrap}
+
+/* Hero CTA alignment */
+.v3-site .hero .cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 
 @media (max-width:760px){
+  .v3-site .nav .wrap{height:64px}
+  .v3-site .v3-logo-mark,.v3-site .v3-logo-tagline{display:none}
+  .v3-site .v3-logo-wordmark{font-size:1.12rem}
   .v3-site .fgrid{grid-template-columns:1fr;gap:28px}
   .v3-site .foot{padding:42px 0 30px}
 }
