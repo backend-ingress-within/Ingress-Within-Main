@@ -57,7 +57,7 @@ export default function V3TherapistsCatalog({ initialData }: V3TherapistsCatalog
       try {
         const qs = new URLSearchParams({
           page: String(params.nextPage),
-          limit: String(initialData.limit || 6),
+          limit: String(initialData.limit || 5),
         });
         if (params.concernVal) qs.set('concern', params.concernVal);
         if (params.genderVal) qs.set('gender', params.genderVal);
@@ -321,7 +321,7 @@ export default function V3TherapistsCatalog({ initialData }: V3TherapistsCatalog
               disabled={isLoadingMore}
               onClick={handleSeeMore}
             >
-              {isLoadingMore ? 'Loading more...' : 'See more therapists'}
+              {isLoadingMore ? 'Loading more...' : <>See more therapists &#9662;</>}
             </button>
           </div>
         )}

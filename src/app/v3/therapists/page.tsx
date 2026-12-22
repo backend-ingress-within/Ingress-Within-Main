@@ -28,17 +28,22 @@ export const metadata: Metadata = {
 export default async function V3TherapistsPage() {
   const initialData = await V3TherapistProfileService.listPublicTherapists({
     page: 1,
-    limit: 6,
+    limit: 5,
   });
 
   const rawHtml = V3_PAGES_HTML.therapists;
-  const browseStart = rawHtml.indexOf('<section class="band" id="browse"');
-  const processStart = rawHtml.indexOf('<section class="band" id="process"');
+  const browseIdx = rawHtml.indexOf('id="browse"');
+  const browseStart = browseIdx > -1 ? rawHtml.lastIndexOf('<section', browseIdx) : -1;
+  const processIdx = rawHtml.indexOf('id="process"');
+  const processStart = processIdx > -1 ? rawHtml.lastIndexOf('<section', processIdx) : -1;
+  const dialogStart = processStart > -1 ? rawHtml.indexOf('<dialog class="tmodal"', processStart) : -1;
 
   const topHtml =
     browseStart > -1 ? rawHtml.slice(0, browseStart) : '<main id="main">';
   const bottomHtml =
-    processStart > -1 ? rawHtml.slice(processStart) : '</main>';
+    processStart > -1
+      ? (dialogStart > -1 ? `${rawHtml.slice(processStart, dialogStart)}</main>` : rawHtml.slice(processStart))
+      : '</main>';
 
   return (
     <>

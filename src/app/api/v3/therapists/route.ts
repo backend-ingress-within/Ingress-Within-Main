@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
     const language = searchParams.get('language') || undefined;
     const search = searchParams.get('search') || undefined;
     const page = Number(searchParams.get('page') || '1');
-    const limit = Number(searchParams.get('limit') || '6');
+    const limit = Number(searchParams.get('limit') || '5');
 
     const result = await V3TherapistProfileService.listPublicTherapists({
       concern,

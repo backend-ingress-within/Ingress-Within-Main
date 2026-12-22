@@ -16,7 +16,7 @@ import {
   validateProfileForPublication,
 } from './v3TherapistTypes';
 
-const DEFAULT_PAGE_SIZE = 6;
+const DEFAULT_PAGE_SIZE = 5;
 const MAX_PAGE_SIZE = 50;
 
 function safeRevalidateV3Therapists() {
