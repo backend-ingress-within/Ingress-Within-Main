@@ -25,8 +25,6 @@ export default function V3TherapistsCatalog({ initialData }: V3TherapistsCatalog
   const [hasMore, setHasMore] = useState<boolean>(initialData.hasMore);
   const [filterOptions, setFilterOptions] = useState(initialData.filterOptions);
 
-  const [concern, setConcern] = useState<string>('');
-  const [gender, setGender] = useState<string>('');
   const [language, setLanguage] = useState<string>('');
   const [search, setSearch] = useState<string>('');
 
@@ -42,8 +40,6 @@ export default function V3TherapistsCatalog({ initialData }: V3TherapistsCatalog
     async (params: {
       nextPage: number;
       append: boolean;
-      concernVal: string;
-      genderVal: string;
       languageVal: string;
       searchVal: string;
     }) => {
@@ -59,8 +55,6 @@ export default function V3TherapistsCatalog({ initialData }: V3TherapistsCatalog
           page: String(params.nextPage),
           limit: String(initialData.limit || 5),
         });
-        if (params.concernVal) qs.set('concern', params.concernVal);
-        if (params.genderVal) qs.set('gender', params.genderVal);
         if (params.languageVal) qs.set('language', params.languageVal);
         if (params.searchVal.trim()) qs.set('search', params.searchVal.trim());
 
@@ -112,19 +106,15 @@ export default function V3TherapistsCatalog({ initialData }: V3TherapistsCatalog
       fetchTherapists({
         nextPage: 1,
         append: false,
-        concernVal: concern,
-        genderVal: gender,
         languageVal: language,
         searchVal: search,
       });
     }, 180);
 
     return () => window.clearTimeout(timer);
-  }, [concern, gender, language, search, fetchTherapists]);
+  }, [language, search, fetchTherapists]);
 
   const handleClear = () => {
-    setConcern('');
-    setGender('');
     setLanguage('');
     setSearch('');
   };
@@ -134,15 +124,12 @@ export default function V3TherapistsCatalog({ initialData }: V3TherapistsCatalog
     fetchTherapists({
       nextPage: page + 1,
       append: true,
-      concernVal: concern,
-      genderVal: gender,
       languageVal: language,
       searchVal: search,
     });
   };
 
-  const quickChips = filterOptions.concerns.slice(0, 6);
-  const isFiltered = Boolean(concern || gender || language || search.trim());
+  const isFiltered = Boolean(language || search.trim());
 
   return (
     <section className="band" id="browse" style={{ background: '#F6F1EA' }} aria-labelledby="browse-title">
@@ -154,25 +141,6 @@ export default function V3TherapistsCatalog({ initialData }: V3TherapistsCatalog
           Tap a photo to see qualification, registration, approach and languages.
         </p>
 
-        {quickChips.length > 0 && (
-          <div className="chipsrow" aria-label="Quick pick">
-            {quickChips.map((chip) => {
-              const isOn = concern === chip;
-              return (
-                <button
-                  key={chip}
-                  type="button"
-                  className={`qchip${isOn ? ' on' : ''}`}
-                  aria-pressed={isOn}
-                  onClick={() => setConcern(isOn ? '' : chip)}
-                >
-                  {chip}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         <form
           className="filters"
           id="filters"
@@ -180,38 +148,6 @@ export default function V3TherapistsCatalog({ initialData }: V3TherapistsCatalog
           aria-label="Filter therapists"
           onSubmit={(e) => e.preventDefault()}
         >
-          <label>
-            What is on your mind?
-            <select
-              id="f-concern"
-              value={concern}
-              onChange={(e) => setConcern(e.target.value)}
-            >
-              <option value="">All concerns</option>
-              {filterOptions.concerns.map((cOpt) => (
-                <option key={cOpt} value={cOpt}>
-                  {cOpt}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Therapist
-            <select
-              id="f-gender"
-              value={gender}
-              onChange={(e) => setGender(e.target.value)}
-            >
-              <option value="">Any</option>
-              {filterOptions.genders.map((gOpt) => (
-                <option key={gOpt} value={gOpt}>
-                  {gOpt}
-                </option>
-              ))}
-            </select>
-          </label>
-
           <label>
             Language
             <select
