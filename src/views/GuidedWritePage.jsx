@@ -18,6 +18,7 @@ import {
 import DashboardNavbar from '../components/DashboardNavbar';
 import { PostJournalInterventions } from '../components/interventions/PostJournalInterventions';
 import { InterventionPlayer } from '../components/interventions/player/InterventionPlayer';
+import VoiceEnabledTextarea from '../components/common/VoiceEnabledTextarea';
 
 export const STANDARD_GUIDED_JOURNEY = {
   id: 'standard',
@@ -473,11 +474,13 @@ export default function GuidedWritePage({ journeyConfig = STANDARD_GUIDED_JOURNE
                 </div>
               )}
 
-              <textarea
+              <VoiceEnabledTextarea
                 ref={textareaRef}
                 value={currentAnswerText}
                 onChange={(e) => handleAnswerChange(e.target.value)}
                 placeholder={activeQuestion.placeholder}
+                showPrivacyNotice={true}
+                voiceWrapperClassName="flex-1 flex flex-col"
                 className="w-full flex-1 min-h-[220px] bg-transparent border-none resize-none focus:outline-none font-serif text-base md:text-lg text-primary leading-relaxed placeholder:text-mid/40 placeholder:font-serif italic"
               />
 

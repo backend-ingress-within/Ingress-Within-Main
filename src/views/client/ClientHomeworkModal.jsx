@@ -23,6 +23,7 @@ import {
   ChevronRight,
   Info,
 } from 'lucide-react';
+import VoiceEnabledTextarea from '../../components/common/VoiceEnabledTextarea';
 
 /**
  * Enhanced ClientHomeworkModal
@@ -411,12 +412,13 @@ export default function ClientHomeworkModal({
                       <label className="text-[11px] font-medium text-[#132A24] block mb-1">
                         4. Evidence For
                       </label>
-                      <textarea
+                      <VoiceEnabledTextarea
                         rows={2}
                         disabled={isImmutable}
                         value={thoughtRecord.evidenceFor}
                         onChange={(e) => setThoughtRecord({ ...thoughtRecord, evidenceFor: e.target.value })}
                         placeholder="Facts supporting this thought..."
+                        compactVoice={true}
                         className="w-full border border-[#263238]/15 rounded-lg p-2 text-xs text-[#263238] focus:border-emerald-700 focus:outline-hidden"
                       />
                     </div>
@@ -424,12 +426,13 @@ export default function ClientHomeworkModal({
                       <label className="text-[11px] font-medium text-[#132A24] block mb-1">
                         5. Evidence Against
                       </label>
-                      <textarea
+                      <VoiceEnabledTextarea
                         rows={2}
                         disabled={isImmutable}
                         value={thoughtRecord.evidenceAgainst}
                         onChange={(e) => setThoughtRecord({ ...thoughtRecord, evidenceAgainst: e.target.value })}
                         placeholder="Facts contradicting this thought..."
+                        compactVoice={true}
                         className="w-full border border-[#263238]/15 rounded-lg p-2 text-xs text-[#263238] focus:border-emerald-700 focus:outline-hidden"
                       />
                     </div>
@@ -439,12 +442,13 @@ export default function ClientHomeworkModal({
                     <label className="text-[11px] font-medium text-[#132A24] block mb-1">
                       6. Balanced, Realistic Alternative Perspective
                     </label>
-                    <textarea
+                    <VoiceEnabledTextarea
                       rows={2}
                       disabled={isImmutable}
                       value={thoughtRecord.balancedPerspective}
                       onChange={(e) => setThoughtRecord({ ...thoughtRecord, balancedPerspective: e.target.value })}
                       placeholder="e.g. My manager was giving feedback on one deliverable; my overall performance reviews are positive."
+                      compactVoice={true}
                       className="w-full border border-[#263238]/15 rounded-lg p-2 text-xs text-[#263238] focus:border-emerald-700 focus:outline-hidden"
                     />
                   </div>
@@ -500,12 +504,13 @@ export default function ClientHomeworkModal({
                   {content.length}/20,000 characters
                 </span>
               </label>
-              <textarea
+              <VoiceEnabledTextarea
                 rows={6}
                 disabled={isImmutable}
                 placeholder="Write your reflections, insights, emotional shifts, or observations here..."
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
+                showPrivacyNotice={true}
                 className="w-full border border-[#263238]/15 rounded-xl p-3.5 text-xs text-[#263238] leading-relaxed focus:outline-hidden focus:border-emerald-700 disabled:bg-[#F4F1EC]/50 disabled:text-[#66747A]"
               />
             </div>

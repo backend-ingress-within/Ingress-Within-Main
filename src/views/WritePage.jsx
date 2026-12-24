@@ -5,6 +5,7 @@ import { DashboardService } from '../services/dashboardService';
 import DashboardNavbar from '../components/DashboardNavbar';
 import { PostJournalInterventions } from '../components/interventions/PostJournalInterventions';
 import { InterventionPlayer } from '../components/interventions/player/InterventionPlayer';
+import VoiceEnabledTextarea from '../components/common/VoiceEnabledTextarea';
 
 const reflections = {
   fresh: {
@@ -438,10 +439,11 @@ function WritePage({ user, profile, onSignOut }) {
                 </p>
 
                 <div className="space-y-2">
-                  <textarea
+                  <VoiceEnabledTextarea
                     value={reflectionAnswer}
                     onChange={(e) => setReflectionAnswer(e.target.value)}
                     placeholder="Reflect on this question before you write a new entry..."
+                    compactVoice={true}
                     className="w-full min-h-[110px] border border-primary/10 rounded-lg p-3 text-xs leading-relaxed outline-none focus:border-accent focus:ring-1 focus:ring-accent/20 font-sans text-primary placeholder-mid/40 bg-white-paper resize-y"
                   />
                   
@@ -507,10 +509,12 @@ function WritePage({ user, profile, onSignOut }) {
             )}
 
             {/* Textarea Workspace */}
-            <textarea 
+            <VoiceEnabledTextarea 
               value={entryText}
               onChange={(e) => setEntryText(e.target.value)}
               placeholder={placeholders[writeMode]}
+              showPrivacyNotice={true}
+              voiceWrapperClassName="flex-1 flex flex-col"
               className="flex-1 w-full text-[17px] leading-loose bg-transparent border-none outline-none resize-none focus:ring-0 focus:outline-none p-0 text-primary placeholder-primary/30 font-serif min-h-[350px] caret-[#795663]"
               autoFocus
             />
@@ -820,11 +824,12 @@ function WritePage({ user, profile, onSignOut }) {
                   <label className="text-xs font-semibold text-primary block">
                     Your thoughts / response (optional):
                   </label>
-                  <textarea
+                  <VoiceEnabledTextarea
                     rows={3}
                     value={crisisReflectionAnswer}
                     onChange={(e) => setCrisisReflectionAnswer(e.target.value)}
                     placeholder="Write any thoughts when you feel ready..."
+                    compactVoice={true}
                     className="w-full p-3.5 rounded-xl border border-accent/30 bg-white text-primary text-sm focus:outline-none focus:ring-2 focus:ring-accent/40 transition-all resize-y shadow-inner"
                   />
                 </div>

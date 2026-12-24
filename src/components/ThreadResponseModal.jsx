@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
+import VoiceEnabledTextarea from './common/VoiceEnabledTextarea';
 
 export const ThreadResponseModal = React.memo(({
   isOpen,
@@ -44,10 +45,11 @@ export const ThreadResponseModal = React.memo(({
 
             <div className="space-y-2 text-left">
               <label className="text-[11px] font-semibold uppercase tracking-widest text-secondary">Your Reflection</label>
-              <textarea 
+              <VoiceEnabledTextarea 
                 value={threadResponse}
                 onChange={(e) => setThreadResponse(e.target.value)}
                 placeholder="Write what is actually there — no structure, no editing."
+                showPrivacyNotice={true}
                 className="w-full min-h-[140px] border border-primary/15 rounded-xl p-3.5 text-xs leading-relaxed outline-none focus:border-accent focus:ring-1 focus:ring-accent/20 font-sans text-primary placeholder-mid/40 bg-white-paper"
               />
               <div className="text-[10px] text-mid/70 italic">

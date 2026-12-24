@@ -25,6 +25,7 @@ import {
   Loader2,
   Compass
 } from 'lucide-react';
+import VoiceEnabledTextarea from '../components/common/VoiceEnabledTextarea';
 import { DashboardService } from '../services/dashboardService';
 import DashboardNavbar from '../components/DashboardNavbar';
 import { ThreadResponseModal } from '../components/ThreadResponseModal';
@@ -1493,10 +1494,12 @@ export default function DashboardPage({ user, profile, onSignOut }) {
                   </button>
                 </motion.div>
               ) : (
-                <textarea 
+                <VoiceEnabledTextarea 
                   value={entryText}
                   onChange={(e) => setEntryText(e.target.value)}
                   placeholder={writingMode === 'fresh' ? 'Whatever is actually there.' : 'Pick up the thread...'}
+                  showPrivacyNotice={true}
+                  voiceWrapperClassName="flex-1 flex flex-col"
                   className="flex-1 w-full text-base leading-relaxed bg-transparent border-none outline-none resize-none focus:ring-0 focus:outline-none p-0 text-primary placeholder-[#1E2A2E]/20 font-serif min-h-[300px]"
                   autoFocus
                 />

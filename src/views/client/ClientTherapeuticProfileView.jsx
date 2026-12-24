@@ -23,6 +23,7 @@ import {
   Check,
   Compass,
 } from 'lucide-react';
+import VoiceEnabledTextarea from '../../components/common/VoiceEnabledTextarea';
 
 export default function ClientTherapeuticProfileView({
   relationshipId,
@@ -1184,11 +1185,12 @@ export default function ClientTherapeuticProfileView({
 
               <div>
                 <label className="block font-semibold text-[#132A24] mb-1">Personal Notes / Reflection</label>
-                <textarea
+                <VoiceEnabledTextarea
                   rows={2}
                   value={goalForm.clientNotes}
                   onChange={(e) => setGoalForm({ ...goalForm, clientNotes: e.target.value })}
                   placeholder="Note small wins or challenges encountered..."
+                  compactVoice={true}
                   className="w-full p-2.5 rounded-xl border border-gray-200 focus:ring-1 focus:ring-emerald-800 focus:outline-none"
                 />
               </div>
@@ -1292,11 +1294,12 @@ export default function ClientTherapeuticProfileView({
 
               <div>
                 <label className="block font-semibold text-[#132A24] mb-1">Description (Optional)</label>
-                <textarea
+                <VoiceEnabledTextarea
                   rows={3}
                   value={lifeEventForm.description}
                   onChange={(e) => setLifeEventForm({ ...lifeEventForm, description: e.target.value })}
                   placeholder="Share details or context about how this impacted your routine..."
+                  compactVoice={true}
                   className="w-full p-2.5 rounded-xl border border-gray-200 focus:ring-1 focus:ring-emerald-800 focus:outline-none"
                 />
               </div>
@@ -1381,7 +1384,7 @@ export default function ClientTherapeuticProfileView({
                 <label className="block font-semibold text-[#132A24] mb-1">
                   1. What feels better since beginning therapy?
                 </label>
-                <textarea
+                <VoiceEnabledTextarea
                   rows={2}
                   required
                   value={reviewResponseForm.whatFeelsBetter}
@@ -1389,6 +1392,7 @@ export default function ClientTherapeuticProfileView({
                     setReviewResponseForm({ ...reviewResponseForm, whatFeelsBetter: e.target.value })
                   }
                   placeholder="Reflect on shifts in mood, clarity, or behavior..."
+                  compactVoice={true}
                   className="w-full p-2.5 rounded-xl border border-gray-200 focus:ring-1 focus:ring-emerald-800 focus:outline-none"
                 />
               </div>
@@ -1397,7 +1401,7 @@ export default function ClientTherapeuticProfileView({
                 <label className="block font-semibold text-[#132A24] mb-1">
                   2. What remains difficult or stressful?
                 </label>
-                <textarea
+                <VoiceEnabledTextarea
                   rows={2}
                   required
                   value={reviewResponseForm.whatRemainsDifficult}
@@ -1405,6 +1409,7 @@ export default function ClientTherapeuticProfileView({
                     setReviewResponseForm({ ...reviewResponseForm, whatRemainsDifficult: e.target.value })
                   }
                   placeholder="Persistent triggers, unresolved challenges..."
+                  compactVoice={true}
                   className="w-full p-2.5 rounded-xl border border-gray-200 focus:ring-1 focus:ring-emerald-800 focus:outline-none"
                 />
               </div>
@@ -1413,7 +1418,7 @@ export default function ClientTherapeuticProfileView({
                 <label className="block font-semibold text-[#132A24] mb-1">
                   3. What has changed overall in your daily routines?
                 </label>
-                <textarea
+                <VoiceEnabledTextarea
                   rows={2}
                   required
                   value={reviewResponseForm.whatHasChanged}
@@ -1421,6 +1426,7 @@ export default function ClientTherapeuticProfileView({
                     setReviewResponseForm({ ...reviewResponseForm, whatHasChanged: e.target.value })
                   }
                   placeholder="Sleep patterns, boundaries, emotional regulation..."
+                  compactVoice={true}
                   className="w-full p-2.5 rounded-xl border border-gray-200 focus:ring-1 focus:ring-emerald-800 focus:outline-none"
                 />
               </div>
@@ -1429,13 +1435,14 @@ export default function ClientTherapeuticProfileView({
                 <label className="block font-semibold text-[#132A24] mb-1">
                   4. What would you like to focus on in the next period?
                 </label>
-                <textarea
+                <VoiceEnabledTextarea
                   rows={2}
                   value={reviewResponseForm.nextFocus}
                   onChange={(e) =>
                     setReviewResponseForm({ ...reviewResponseForm, nextFocus: e.target.value })
                   }
                   placeholder="Topics or interventions to explore with your clinician..."
+                  compactVoice={true}
                   className="w-full p-2.5 rounded-xl border border-gray-200 focus:ring-1 focus:ring-emerald-800 focus:outline-none"
                 />
               </div>

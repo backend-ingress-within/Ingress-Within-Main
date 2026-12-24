@@ -18,6 +18,7 @@ import { DashboardService } from '../services/dashboardService';
 import DashboardNavbar from '../components/DashboardNavbar';
 import { PostJournalInterventions } from '../components/interventions/PostJournalInterventions';
 import { InterventionPlayer } from '../components/interventions/player/InterventionPlayer';
+import VoiceEnabledTextarea from '../components/common/VoiceEnabledTextarea';
 
 const STRESSOR_OPTIONS = [
   { 
@@ -746,10 +747,11 @@ export default function SessionFlowPage({ user, profile, onSignOut }) {
                     >
                       <label className="text-[9px] uppercase font-bold tracking-widest text-secondary">YOUR UNFILTERED REACTION</label>
                       <div className="bg-[#FBFBFB] border border-primary/5 rounded-xl p-4 relative">
-                        <textarea
+                        <VoiceEnabledTextarea
                           value={reactiveText}
                           onChange={(e) => setReactiveText(e.target.value)}
                           placeholder="Type the reactive, all-or-nothing thought exactly as it occurred in your mind..."
+                          compactVoice={true}
                           className="w-full bg-transparent border-0 outline-none resize-none font-serif text-[14px] italic leading-relaxed text-primary focus:ring-0 p-0 h-20"
                         />
                       </div>
@@ -963,10 +965,12 @@ export default function SessionFlowPage({ user, profile, onSignOut }) {
 
                   {/* Large Distraction-Free Editor */}
                   <div className="flex-1 flex flex-col min-h-[300px] border border-primary/5 rounded-xl bg-[#FBFBFB] p-5 relative">
-                    <textarea
+                    <VoiceEnabledTextarea
                       value={journalText}
                       onChange={(e) => setJournalText(e.target.value)}
                       placeholder="Start typing today's journal entry. The writing space is distraction-free to encourage natural, unedited reflection..."
+                      showPrivacyNotice={true}
+                      voiceWrapperClassName="flex-1 flex flex-col"
                       className="w-full flex-1 bg-transparent border-0 outline-none resize-none font-serif text-[15px] leading-loose text-primary focus:ring-0 p-0 placeholder-primary/25 caret-accent min-h-[220px]"
                       autoFocus
                     />
@@ -1061,10 +1065,11 @@ export default function SessionFlowPage({ user, profile, onSignOut }) {
                   </div>
 
                   <div className="bg-[#FBFBFB] border border-primary/5 rounded-xl p-4">
-                    <textarea
+                    <VoiceEnabledTextarea
                       value={closingResponse}
                       onChange={(e) => setClosingResponse(e.target.value)}
                       placeholder="Write your commitment or reflection here..."
+                      compactVoice={true}
                       className="w-full bg-transparent border-0 outline-none resize-none font-sans text-xs leading-relaxed text-primary focus:ring-0 p-0 h-20 placeholder-primary/25"
                       autoFocus
                     />
@@ -1291,11 +1296,12 @@ export default function SessionFlowPage({ user, profile, onSignOut }) {
                         <label className="text-xs font-semibold text-primary block">
                           Your thoughts / response (optional):
                         </label>
-                        <textarea
+                        <VoiceEnabledTextarea
                           rows={3}
                           value={crisisReflectionAnswer}
                           onChange={(e) => setCrisisReflectionAnswer(e.target.value)}
                           placeholder="Write any thoughts when you feel ready..."
+                          compactVoice={true}
                           className="w-full p-3 rounded-xl border border-accent/30 bg-white text-primary text-xs focus:outline-none focus:ring-2 focus:ring-accent/40 transition-all resize-y"
                         />
                       </div>
