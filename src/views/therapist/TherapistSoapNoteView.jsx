@@ -10,8 +10,11 @@ import {
   Check,
   Shield,
   ArrowLeft,
-  X
+  X,
+  ScanText
 } from 'lucide-react';
+import TherapistNoteOcrModal from '../../components/therapist/TherapistNoteOcrModal';
+import { insertOcrTextAtCursor } from '../../lib/ocr/therapistOcr';
 
 export default function TherapistSoapNoteView({
   sessionId,
@@ -41,6 +44,13 @@ export default function TherapistSoapNoteView({
   // Ref to track if user has made changes since load
   const isDirtyRef = useRef(false);
   const timerRef = useRef(null);
+
+  // Refs & state for Therapist OCR Note Scanner
+  const subjectiveRef = useRef(null);
+  const objectiveRef = useRef(null);
+  const assessmentRef = useRef(null);
+  const planRef = useRef(null);
+  const [ocrTargetField, setOcrTargetField] = useState(null); // 'subjective' | 'objective' | 'assessment' | 'plan' | null
 
   // 1. Fetch existing SOAP note
   const loadSoapNote = useCallback(async () => {
@@ -186,6 +196,44 @@ export default function TherapistSoapNoteView({
   };
 
   const isReadOnly = !isDraft && Boolean(finalizedAt);
+
+  const ocrFieldConfig = {
+    subjective: { label: 'Subjective', value: subjective, setter: setSubjective, ref: subjectiveRef },
+    objective: { label: 'Objective', value: objective, setter: setObjective, ref: objectiveRef },
+    assessment: { label: 'Assessment', value: assessment, setter: setAssessment, ref: assessmentRef },
+    plan: { label: 'Plan', value: plan, setter: setPlan, ref: planRef },
+  };
+
+  // Explicit insertion of therapist-reviewed OCR text (never auto-saves)
+  const handleInsertOcrText = (reviewedText) => {
+    if (isReadOnly || !ocrTargetField) return;
+    const target = ocrFieldConfig[ocrTargetField];
+    if (!target) return;
+
+    const el = target.ref.current;
+    const { nextValue, nextCursorPosition } = insertOcrTextAtCursor({
+      currentValue: target.value,
+      ocrText: reviewedText,
+      selectionStart: el?.selectionStart ?? null,
+      selectionEnd: el?.selectionEnd ?? null,
+    });
+
+    target.setter(nextValue);
+    isDirtyRef.current = true;
+    setSaveStatus('idle');
+
+    if (el && typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        try {
+          el.focus();
+          el.selectionStart = nextCursorPosition;
+          el.selectionEnd = nextCursorPosition;
+        } catch {
+          // Ignore focus/selection restore errors
+        }
+      });
+    }
+  };
 
   if (loading) {
     return (
@@ -342,14 +390,27 @@ export default function TherapistSoapNoteView({
               </span>
               Subjective — Client's Reported Experience
             </label>
-            <span className="text-[10px] text-[#132A24]/40 font-mono">
-              {subjective.length}/10,000
-            </span>
+            <div className="flex items-center gap-2.5">
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  onClick={() => setOcrTargetField('subjective')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#132A24]/15 bg-[#FAFAF8] text-[11px] font-medium text-[#132A24] hover:bg-[#132A24]/5 cursor-pointer"
+                >
+                  <ScanText size={12} />
+                  <span>Scan / OCR Notes</span>
+                </button>
+              )}
+              <span className="text-[10px] text-[#132A24]/40 font-mono">
+                {subjective.length}/10,000
+              </span>
+            </div>
           </div>
           <p className="text-[11px] text-[#132A24]/50">
             Primary presenting issues, direct quotes, emotional state, narrative context, and symptoms as reported by the client.
           </p>
           <textarea
+            ref={subjectiveRef}
             rows={4}
             value={subjective}
             onChange={handleFieldChange(setSubjective)}
@@ -372,14 +433,27 @@ export default function TherapistSoapNoteView({
               </span>
               Objective — Clinician Observations & Affect
             </label>
-            <span className="text-[10px] text-[#132A24]/40 font-mono">
-              {objective.length}/10,000
-            </span>
+            <div className="flex items-center gap-2.5">
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  onClick={() => setOcrTargetField('objective')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#132A24]/15 bg-[#FAFAF8] text-[11px] font-medium text-[#132A24] hover:bg-[#132A24]/5 cursor-pointer"
+                >
+                  <ScanText size={12} />
+                  <span>Scan / OCR Notes</span>
+                </button>
+              )}
+              <span className="text-[10px] text-[#132A24]/40 font-mono">
+                {objective.length}/10,000
+              </span>
+            </div>
           </div>
           <p className="text-[11px] text-[#132A24]/50">
             Affect, eye contact, speech rate and cadence, cognitive coherence, behavioural cues, psychomotor activity, and clinical presentation.
           </p>
           <textarea
+            ref={objectiveRef}
             rows={4}
             value={objective}
             onChange={handleFieldChange(setObjective)}
@@ -402,14 +476,27 @@ export default function TherapistSoapNoteView({
               </span>
               Assessment — Clinical Formulation & Progress
             </label>
-            <span className="text-[10px] text-[#132A24]/40 font-mono">
-              {assessment.length}/10,000
-            </span>
+            <div className="flex items-center gap-2.5">
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  onClick={() => setOcrTargetField('assessment')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#132A24]/15 bg-[#FAFAF8] text-[11px] font-medium text-[#132A24] hover:bg-[#132A24]/5 cursor-pointer"
+                >
+                  <ScanText size={12} />
+                  <span>Scan / OCR Notes</span>
+                </button>
+              )}
+              <span className="text-[10px] text-[#132A24]/40 font-mono">
+                {assessment.length}/10,000
+              </span>
+            </div>
           </div>
           <p className="text-[11px] text-[#132A24]/50">
             Clinical analysis, appraisal of treatment response, diagnostic considerations, defense mechanisms, and progress toward therapeutic goals.
           </p>
           <textarea
+            ref={assessmentRef}
             rows={4}
             value={assessment}
             onChange={handleFieldChange(setAssessment)}
@@ -432,14 +519,27 @@ export default function TherapistSoapNoteView({
               </span>
               Plan — Therapeutic Interventions & Next Steps
             </label>
-            <span className="text-[10px] text-[#132A24]/40 font-mono">
-              {plan.length}/10,000
-            </span>
+            <div className="flex items-center gap-2.5">
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  onClick={() => setOcrTargetField('plan')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#132A24]/15 bg-[#FAFAF8] text-[11px] font-medium text-[#132A24] hover:bg-[#132A24]/5 cursor-pointer"
+                >
+                  <ScanText size={12} />
+                  <span>Scan / OCR Notes</span>
+                </button>
+              )}
+              <span className="text-[10px] text-[#132A24]/40 font-mono">
+                {plan.length}/10,000
+              </span>
+            </div>
           </div>
           <p className="text-[11px] text-[#132A24]/50">
             Assigned homework, psychoeducational tools, modality interventions planned for subsequent sessions, follow-up schedule, and safety monitoring.
           </p>
           <textarea
+            ref={planRef}
             rows={4}
             value={plan}
             onChange={handleFieldChange(setPlan)}
@@ -453,6 +553,15 @@ export default function TherapistSoapNoteView({
           />
         </div>
       </div>
+
+      {/* Therapist Browser OCR Modal */}
+      <TherapistNoteOcrModal
+        isOpen={Boolean(ocrTargetField) && !isReadOnly}
+        targetFieldLabel={ocrTargetField ? ocrFieldConfig[ocrTargetField]?.label || 'Session Note' : 'Session Note'}
+        isAuthorizedTherapist={!isReadOnly}
+        onClose={() => setOcrTargetField(null)}
+        onConfirmInsert={handleInsertOcrText}
+      />
 
       {/* Confirmation Modal for Finalization */}
       <AnimatePresence>

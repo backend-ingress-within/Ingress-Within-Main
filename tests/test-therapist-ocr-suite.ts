@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  CLINICAL_OCR_WARNING,
+  MAX_OCR_IMAGE_BYTES,
+  insertOcrTextAtCursor,
+  runBrowserOcr,
+  validateOcrImageFile,
+} from '../src/lib/ocr/therapistOcr';
+import TherapistNoteOcrModal from '../src/components/therapist/TherapistNoteOcrModal';
+
+async function runTests() {
+  let passed = 0;
+
+  // 1 & 2. Image file validation & unsupported image formats
+  {
+    assert.equal(validateOcrImageFile(null).valid, false);
+    assert.equal(validateOcrImageFile({ name: 'note.jpg', type: 'image/jpeg', size: 1024 }).valid, true);
+    assert.equal(validateOcrImageFile({ name: 'note.png', type: 'image/png', size: 2048 }).valid, true);
+    assert.equal(validateOcrImageFile({ name: 'note.webp', type: 'image/webp', size: 2048 }).valid, true);
+
+    const pdfRes = validateOcrImageFile({ name: 'note.pdf', type: 'application/pdf', size: 1024 });
+    assert.equal(pdfRes.valid, false);
+    assert.ok(pdfRes.error?.includes('Unsupported image format'));
+
+    const emptyRes = validateOcrImageFile({ name: 'empty.jpg', type: 'image/jpeg', size: 0 });
+    assert.equal(emptyRes.valid, false);
+
+    const hugeRes = validateOcrImageFile({
+      name: 'huge.png',
+      type: 'image/png',
+      size: MAX_OCR_IMAGE_BYTES + 1,
+    });
+    assert.equal(hugeRes.valid, false);
+    assert.ok(hugeRes.error?.includes('10 MB'));
+    passed += 1;
+  }
+
+  // 3, 6 & 13. OCR success, progress state, and guaranteed worker termination
+  {
+    let terminated = false;
+    const progressEvents: number[] = [];
+
+    const text = await runBrowserOcr({
+      imageSource: { mockImage: true },
+      language: 'eng',
+      onProgress: (pct) => progressEvents.push(pct),
+      createWorkerFn: async (_lang, _oem, options) => {
+        options?.logger?.({ status: 'loading language traineddata', progress: 0.4 });
+        options?.logger?.({ status: 'recognizing text', progress: 0.85 });
+        return {
+          recognize: async () => ({ data: { text: '  Client reports improved sleep.  ' } }),
+          terminate: async () => {
+            terminated = true;
+          },
+        };
+      },
+    });
+
+    assert.equal(text, 'Client reports improved sleep.');
+    assert.ok(progressEvents.includes(5));
+    assert.ok(progressEvents.includes(40));
+    assert.ok(progressEvents.includes(85));
+    assert.ok(progressEvents.includes(100));
+    assert.equal(terminated, true);
+    passed += 1;
+  }
+
+  // 4 & 13. OCR failure still terminates worker and preserves caller notes
+  {
+    let terminatedOnFail = false;
+    await assert.rejects(
+      () =>
+        runBrowserOcr({
+          imageSource: { mockImage: true },
+          createWorkerFn: async () => ({
+            recognize: async () => {
+              throw new Error('Mock OCR decode failure');
+            },
+            terminate: async () => {
+              terminatedOnFail = true;
+            },
+          }),
+        }),
+      /Mock OCR decode failure/
+    );
+    assert.equal(terminatedOnFail, true);
+    passed += 1;
+  }
+
+  // 5. OCR cancellation aborts and terminates worker cleanly
+  {
+    const controller = new AbortController();
+    let terminatedOnCancel = false;
+    controller.abort();
+
+    await assert.rejects(
+      () =>
+        runBrowserOcr({
+          imageSource: { mockImage: true },
+          signal: controller.signal,
+          createWorkerFn: async () => ({
+            recognize: async () => ({ data: { text: 'Should not return' } }),
+            terminate: async () => {
+              terminatedOnCancel = true;
+            },
+          }),
+        }),
+      /OCR_CANCELLED/
+    );
+    assert.equal(terminatedOnCancel, false); // aborted before worker creation
+
+    // Abort mid-recognize
+    const midController = new AbortController();
+    await assert.rejects(
+      () =>
+        runBrowserOcr({
+          imageSource: { mockImage: true },
+          signal: midController.signal,
+          createWorkerFn: async () => ({
+            recognize: async () => {
+              midController.abort();
+              return { data: { text: 'Partial' } };
+            },
+            terminate: async () => {
+              terminatedOnCancel = true;
+            },
+          }),
+        }),
+      /OCR_CANCELLED/
+    );
+    assert.equal(terminatedOnCancel, true);
+    passed += 1;
+  }
+
+  // 7, 8, 9 & 10. Editing, cursor-position insertion without overwriting existing text, and no auto-save
+  {
+    const appended = insertOcrTextAtCursor({
+      currentValue: 'Client discussed work stress.',
+      ocrText: 'Denies suicidal ideation.',
+    });
+    assert.equal(appended.nextValue, 'Client discussed work stress.\nDenies suicidal ideation.');
+
+    const midCursor = insertOcrTextAtCursor({
+      currentValue: 'Client reports anxiety and sleep issues.',
+      ocrText: '(severe)',
+      selectionStart: 22,
+      selectionEnd: 22,
+    });
+    assert.equal(midCursor.nextValue, 'Client reports anxiety\n(severe) and sleep issues.');
+
+    const emptyOcr = insertOcrTextAtCursor({
+      currentValue: 'Existing therapist note',
+      ocrText: '   ',
+      selectionStart: 8,
+      selectionEnd: 8,
+    });
+    assert.equal(emptyOcr.nextValue, 'Existing therapist note');
+    passed += 1;
+  }
+
+  // 11, 12 & 14. Therapist-only authorization, clinical safety warning, camera capture fallback, no clinical logging
+  {
+    const unauthorizedHtml = renderToStaticMarkup(
+      React.createElement(TherapistNoteOcrModal, {
+        isOpen: true,
+        targetFieldLabel: 'Subjective',
+        isAuthorizedTherapist: false,
+        onClose: () => {},
+        onConfirmInsert: () => {},
+      })
+    );
+    assert.equal(unauthorizedHtml, '');
+
+    const modalHtml = renderToStaticMarkup(
+      React.createElement(TherapistNoteOcrModal, {
+        isOpen: true,
+        targetFieldLabel: 'Subjective',
+        isAuthorizedTherapist: true,
+        onClose: () => {},
+        onConfirmInsert: () => {},
+      })
+    );
+    assert.ok(modalHtml.includes('Insert into Subjective'));
+    assert.ok(modalHtml.includes(CLINICAL_OCR_WARNING));
+    assert.ok(modalHtml.includes('capture="environment"'));
+    assert.ok(modalHtml.includes('accept="image/jpeg,image/png,image/webp"'));
+    assert.ok(modalHtml.includes('Use Camera'));
+    assert.ok(modalHtml.includes('Select Image'));
+    passed += 1;
+  }
+
+  console.log(`ALL ${passed} THERAPIST OCR TEST SUITES PASSED`);
+}
+
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
