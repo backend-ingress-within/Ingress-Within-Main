@@ -32,6 +32,9 @@ async function rotateImageToBlob(imageUrl: string, degrees: number): Promise<Blo
       ctx.drawImage(img, -img.width / 2, -img.height / 2);
 
       canvas.toBlob((blob) => {
+        // Release canvas backing store promptly on mobile devices
+        canvas.width = 0;
+        canvas.height = 0;
         if (blob) resolve(blob);
         else reject(new Error('Failed to process rotated image.'));
       }, 'image/png');
@@ -160,8 +163,13 @@ export function useTherapistNoteOcr() {
       if (err?.message === 'OCR_CANCELLED' || controller.signal.aborted) {
         return;
       }
+      const rawMsg = String(err?.message || '');
+      const isNetworkOrFetch =
+        /failed to fetch|network|enotfound|offline|load/i.test(rawMsg);
       setError(
-        err?.message || 'Unable to extract text from this image. Your original notes remain unchanged.'
+        isNetworkOrFetch
+          ? 'Unable to load the browser OCR model (check your internet connection). Your original notes remain unchanged and you can continue typing manually.'
+          : rawMsg || 'Unable to extract text from this image. Your original notes remain unchanged.'
       );
     } finally {
       if (abortControllerRef.current === controller) {
