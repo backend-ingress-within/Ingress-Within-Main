@@ -119,6 +119,106 @@ export function insertOcrTextAtCursor(params: {
   return { nextValue, nextCursorPosition };
 }
 
+/**
+ * Pure pixel-buffer adaptive binarization using an integral image.
+ * Strips lined-notebook rules, rainbow screen moire, and uneven room shadows
+ * while adapting automatically to both high-contrast ink and low-contrast print.
+ */
+export function binarizeGrayBuffer(
+  gray: Uint8Array,
+  width: number,
+  height: number,
+  windowRadius = 26
+): Uint8Array {
+  const total = width * height;
+  if (total === 0) return new Uint8Array(0);
+
+  const w1 = width + 1;
+  const integral = new Int32Array(w1 * (height + 1));
+
+  for (let y = 0; y < height; y++) {
+    let rowSum = 0;
+    const rowOffset = y * width;
+    const intRowOffset = (y + 1) * w1;
+    const prevIntRowOffset = y * w1;
+    for (let x = 0; x < width; x++) {
+      rowSum += gray[rowOffset + x];
+      integral[intRowOffset + x + 1] = integral[prevIntRowOffset + x + 1] + rowSum;
+    }
+  }
+
+  // First pass: measure contrast distribution (localMean - pixel)
+  const diffs = new Int16Array(total);
+  const hist = new Uint32Array(256);
+
+  for (let y = 0; y < height; y++) {
+    const y0 = Math.max(0, y - windowRadius);
+    const y1 = Math.min(height - 1, y + windowRadius);
+    for (let x = 0; x < width; x++) {
+      const x0 = Math.max(0, x - windowRadius);
+      const x1 = Math.min(width - 1, x + windowRadius);
+      const count = (x1 - x0 + 1) * (y1 - y0 + 1);
+      const sum =
+        integral[(y1 + 1) * w1 + (x1 + 1)] -
+        integral[y0 * w1 + (x1 + 1)] -
+        integral[(y1 + 1) * w1 + x0] +
+        integral[y0 * w1 + x0];
+      const localMean = sum / count;
+      const diff = Math.round(localMean - gray[y * width + x]);
+      diffs[y * width + x] = diff;
+      if (diff > 0 && diff < 256) {
+        hist[diff] += 1;
+      }
+    }
+  }
+
+  // Estimate 98th-percentile positive contrast to adapt threshold between
+  // low-contrast print and high-contrast ink on lined paper
+  let positiveTotal = 0;
+  for (let i = 1; i < 256; i++) positiveTotal += hist[i];
+  let p98 = 60;
+  if (positiveTotal > 0) {
+    const target = Math.floor(positiveTotal * 0.98);
+    let acc = 0;
+    for (let i = 1; i < 256; i++) {
+      acc += hist[i];
+      if (acc >= target) {
+        p98 = i;
+        break;
+      }
+    }
+  }
+
+  const adaptiveDelta = Math.max(22, Math.min(56, Math.round(p98 * 0.42)));
+
+  const out = new Uint8Array(total);
+  for (let i = 0; i < total; i++) {
+    out[i] = diffs[i] > adaptiveDelta ? 0 : 255;
+  }
+
+  // Light 3x3 isolated-pixel despeckle (removes single-dot noise without eroding strokes)
+  const clean = new Uint8Array(out);
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const idx = y * width + x;
+      if (out[idx] === 0) {
+        let darkNeighbors = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            if (out[(y + dy) * width + (x + dx)] === 0) darkNeighbors++;
+          }
+        }
+        if (darkNeighbors === 0) {
+          clean[idx] = 255;
+        }
+      }
+    }
+  }
+
+  return clean;
+}
+
 export interface TesseractWorkerLike {
   recognize: (image: any) => Promise<{ data?: { text?: string } }>;
   terminate: () => Promise<any>;

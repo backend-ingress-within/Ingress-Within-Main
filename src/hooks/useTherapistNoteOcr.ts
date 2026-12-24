@@ -3,23 +3,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_OCR_LANGUAGE,
+  binarizeGrayBuffer,
   runBrowserOcr,
   validateOcrImageFile,
 } from '../lib/ocr/therapistOcr';
 
 /**
- * Rotates an image URL by `degrees` (0, 90, 180, 270) on an in-memory canvas
- * and returns a PNG Blob for client-side OCR without uploading anywhere.
+ * Prepares an image URL for Tesseract.js in-browser:
+ * - Applies user rotation (0, 90, 180, 270)
+ * - Normalizes resolution (up to 1800px wide) with white padding
+ * - Runs adaptive local background removal to strip lined paper, shadows & moire
  */
-async function rotateImageToBlob(imageUrl: string, degrees: number): Promise<Blob> {
+async function prepareImageForOcr(imageUrl: string, degrees: number): Promise<Blob> {
   const normalized = ((degrees % 360) + 360) % 360;
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const canvas = document.createElement('canvas');
       const swap = normalized === 90 || normalized === 270;
-      canvas.width = swap ? img.height : img.width;
-      canvas.height = swap ? img.width : img.height;
+      const srcW = swap ? img.height : img.width;
+      const srcH = swap ? img.width : img.height;
+
+      const maxDim = 1800;
+      const minWidth = 1000;
+      let scale = 1;
+      if (srcW > maxDim || srcH > maxDim) {
+        scale = maxDim / Math.max(srcW, srcH);
+      } else if (srcW < minWidth) {
+        scale = Math.min(2, minWidth / Math.max(1, srcW));
+      }
+
+      const w = Math.max(1, Math.round(srcW * scale));
+      const h = Math.max(1, Math.round(srcH * scale));
+      const pad = 24;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = w + pad * 2;
+      canvas.height = h + pad * 2;
 
       const ctx = canvas.getContext('2d');
       if (!ctx) {
@@ -27,16 +46,36 @@ async function rotateImageToBlob(imageUrl: string, degrees: number): Promise<Blo
         return;
       }
 
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
       ctx.translate(canvas.width / 2, canvas.height / 2);
       ctx.rotate((normalized * Math.PI) / 180);
-      ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      ctx.drawImage(img, (-img.width * scale) / 2, (-img.height * scale) / 2, img.width * scale, img.height * scale);
+      ctx.restore();
+
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const rgba = imgData.data;
+      const gray = new Uint8Array(canvas.width * canvas.height);
+      for (let i = 0, p = 0; i < rgba.length; i += 4, p++) {
+        gray[p] = Math.round(0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2]);
+      }
+
+      const bin = binarizeGrayBuffer(gray, canvas.width, canvas.height, 26);
+      for (let i = 0, p = 0; i < rgba.length; i += 4, p++) {
+        const v = bin[p];
+        rgba[i] = v;
+        rgba[i + 1] = v;
+        rgba[i + 2] = v;
+        rgba[i + 3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
 
       canvas.toBlob((blob) => {
-        // Release canvas backing store promptly on mobile devices
         canvas.width = 0;
         canvas.height = 0;
         if (blob) resolve(blob);
-        else reject(new Error('Failed to process rotated image.'));
+        else reject(new Error('Failed to process image for OCR.'));
       }, 'image/png');
     };
     img.onerror = () => reject(new Error('Unable to load image for OCR.'));
@@ -139,10 +178,7 @@ export function useTherapistNoteOcr() {
     setStatusLabel('Preparing image...');
 
     try {
-      const imageInput =
-        rotation % 360 === 0
-          ? selectedFile
-          : await rotateImageToBlob(previewUrl, rotation);
+      const imageInput = await prepareImageForOcr(previewUrl, rotation);
 
       const text = await runBrowserOcr({
         imageSource: imageInput,
