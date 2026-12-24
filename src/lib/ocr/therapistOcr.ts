@@ -120,9 +120,9 @@ export function insertOcrTextAtCursor(params: {
 }
 
 /**
- * Pure pixel-buffer adaptive binarization using an integral image.
- * Strips lined-notebook rules, rainbow screen moire, and uneven room shadows
- * while adapting automatically to both high-contrast ink and low-contrast print.
+ * Soft local background normalization using an integral image.
+ * Whitens lined-notebook rules, rainbow screen moire, and uneven room shadows
+ * while preserving anti-aliased grayscale ink strokes for Tesseract's LSTM.
  */
 export function binarizeGrayBuffer(
   gray: Uint8Array,
@@ -147,8 +147,7 @@ export function binarizeGrayBuffer(
     }
   }
 
-  // First pass: measure contrast distribution (localMean - pixel)
-  const diffs = new Int16Array(total);
+  const diffs = new Float32Array(total);
   const hist = new Uint32Array(256);
 
   for (let y = 0; y < height; y++) {
@@ -164,16 +163,14 @@ export function binarizeGrayBuffer(
         integral[(y1 + 1) * w1 + x0] +
         integral[y0 * w1 + x0];
       const localMean = sum / count;
-      const diff = Math.round(localMean - gray[y * width + x]);
-      diffs[y * width + x] = diff;
-      if (diff > 0 && diff < 256) {
-        hist[diff] += 1;
+      const d = localMean - gray[y * width + x];
+      diffs[y * width + x] = d;
+      if (d > 0 && d < 256) {
+        hist[Math.round(d)] += 1;
       }
     }
   }
 
-  // Estimate 98th-percentile positive contrast to adapt threshold between
-  // low-contrast print and high-contrast ink on lined paper
   let positiveTotal = 0;
   for (let i = 1; i < 256; i++) positiveTotal += hist[i];
   let p98 = 60;
@@ -189,38 +186,28 @@ export function binarizeGrayBuffer(
     }
   }
 
-  const adaptiveDelta = Math.max(22, Math.min(56, Math.round(p98 * 0.42)));
+  const lowCut = Math.max(18, Math.min(44, p98 * 0.34));
+  const highCut = Math.max(lowCut + 20, p98 * 0.85);
 
   const out = new Uint8Array(total);
   for (let i = 0; i < total; i++) {
-    out[i] = diffs[i] > adaptiveDelta ? 0 : 255;
-  }
-
-  // Light 3x3 isolated-pixel despeckle (removes single-dot noise without eroding strokes)
-  const clean = new Uint8Array(out);
-  for (let y = 1; y < height - 1; y++) {
-    for (let x = 1; x < width - 1; x++) {
-      const idx = y * width + x;
-      if (out[idx] === 0) {
-        let darkNeighbors = 0;
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            if (dx === 0 && dy === 0) continue;
-            if (out[(y + dy) * width + (x + dx)] === 0) darkNeighbors++;
-          }
-        }
-        if (darkNeighbors === 0) {
-          clean[idx] = 255;
-        }
-      }
+    const d = diffs[i];
+    if (d <= lowCut) {
+      out[i] = 255;
+    } else if (d >= highCut) {
+      out[i] = 0;
+    } else {
+      const t = (d - lowCut) / (highCut - lowCut);
+      out[i] = Math.round(255 * (1 - t));
     }
   }
 
-  return clean;
+  return out;
 }
 
 export interface TesseractWorkerLike {
   recognize: (image: any) => Promise<{ data?: { text?: string } }>;
+  setParameters?: (params: Record<string, any>) => Promise<any>;
   terminate: () => Promise<any>;
 }
 
@@ -301,6 +288,10 @@ export async function runBrowserOcr({
 
     if (aborted || signal?.aborted) {
       throw new Error('OCR_CANCELLED');
+    }
+
+    if (typeof worker.setParameters === 'function') {
+      await worker.setParameters({ tessedit_pageseg_mode: '6' as any });
     }
 
     const result = await worker.recognize(imageSource);
