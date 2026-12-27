@@ -53,6 +53,7 @@ export interface VoiceLanguageOption {
 export const SUPPORTED_VOICE_LANGUAGES: readonly VoiceLanguageOption[] = [
   { code: 'en-IN', label: 'English (India)' },
   { code: 'en-US', label: 'English (US)' },
+  { code: 'en-GB', label: 'English (UK)' },
 ];
 
 export const DEFAULT_VOICE_LANGUAGE = 'en-IN';
@@ -80,6 +81,26 @@ export function getSpeechRecognitionConstructor(
   return typeof ctor === 'function' ? (ctor as SpeechRecognitionConstructorLike) : null;
 }
 
+function pickBestAlternative(result: SpeechRecognitionResultLike): string {
+  if (!result || result.length === 0) return '';
+  let bestTranscript = (result[0]?.transcript || '').trim();
+  let bestConfidence =
+    typeof result[0]?.confidence === 'number' ? result[0].confidence : -1;
+
+  for (let j = 1; j < result.length; j++) {
+    const alt = result[j];
+    const text = (alt?.transcript || '').trim();
+    if (!text) continue;
+    const conf = typeof alt?.confidence === 'number' ? alt.confidence : -1;
+    if (conf > bestConfidence) {
+      bestConfidence = conf;
+      bestTranscript = text;
+    }
+  }
+
+  return bestTranscript;
+}
+
 /**
  * Extracts only newly finalized transcripts starting from `startIndex`
  * and separates any current interim transcript so final text is never duplicated.
@@ -103,7 +124,7 @@ export function extractSpeechResults(
   for (let i = Math.max(0, startIndex); i < results.length; i++) {
     const result = results[i];
     if (!result || result.length === 0) continue;
-    const transcript = (result[0]?.transcript || '').trim();
+    const transcript = pickBestAlternative(result);
     if (!transcript) continue;
 
     if (result.isFinal) {
@@ -156,12 +177,18 @@ export function insertTranscriptAtSelection(params: {
   const before = currentValue.slice(0, start);
   const after = currentValue.slice(end);
 
+  const shouldCapitalize =
+    (before.length === 0 || /[.!?]\s*$/.test(before)) && /^[a-z]/.test(cleanTranscript);
+  const normalizedTranscript = shouldCapitalize
+    ? cleanTranscript.charAt(0).toUpperCase() + cleanTranscript.slice(1)
+    : cleanTranscript;
+
   const needsLeadingSpace =
-    before.length > 0 && !/\s$/.test(before) && !/^[,.;:!?)]/.test(cleanTranscript);
+    before.length > 0 && !/\s$/.test(before) && !/^[,.;:!?)]/.test(normalizedTranscript);
   const needsTrailingSpace =
     after.length > 0 && !/^\s/.test(after) && !/^[,.;:!?)]/.test(after);
 
-  const inserted = `${needsLeadingSpace ? ' ' : ''}${cleanTranscript}${needsTrailingSpace ? ' ' : ''}`;
+  const inserted = `${needsLeadingSpace ? ' ' : ''}${normalizedTranscript}${needsTrailingSpace ? ' ' : ''}`;
   const nextValue = `${before}${inserted}${after}`;
   const nextCursorPosition = before.length + inserted.length;
 

@@ -32,7 +32,7 @@ export default function VoiceInputButton({
   language = 'en-IN',
   forceEnabled = false,
   compact = false,
-  showLanguageSelector = false,
+  showLanguageSelector = !compact,
   showPrivacyNotice = true,
   onTranscript,
   onRecordingStateChange,

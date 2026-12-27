@@ -183,6 +183,36 @@ async function runTests() {
     passed += 1;
   }
 
+  // 8. Highest-confidence alternative selection & sentence-start capitalization
+  {
+    const multiAltResults = [
+      {
+        isFinal: true,
+        length: 3,
+        0: { transcript: 'i feel calm er today', confidence: 0.62 },
+        1: { transcript: 'I feel calmer today', confidence: 0.94 },
+        2: { transcript: 'I feel karma today', confidence: 0.41 },
+      },
+    ];
+    const extracted = extractSpeechResults(multiAltResults, 0);
+    assert.equal(extracted.finalText, 'I feel calmer today');
+
+    const emptyStart = insertTranscriptAtSelection({
+      currentValue: '',
+      transcript: 'feeling much lighter today',
+    });
+    assert.equal(emptyStart.nextValue, 'Feeling much lighter today');
+
+    const afterPeriod = insertTranscriptAtSelection({
+      currentValue: 'First note.',
+      transcript: 'second thought',
+    });
+    assert.equal(afterPeriod.nextValue, 'First note. Second thought');
+
+    assert.ok(SUPPORTED_VOICE_LANGUAGES.some((l) => l.code === 'en-GB'));
+    passed += 1;
+  }
+
   console.log(`ALL ${passed} VOICE-TO-TEXT TEST SUITES PASSED`);
 }
 

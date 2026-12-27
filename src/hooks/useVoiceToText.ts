@@ -37,6 +37,8 @@ export function useVoiceToText({
 
   const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
   const processedIndexRef = useRef<number>(0);
+  const interimRef = useRef<string>('');
+  const stopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isStoppingRef = useRef<boolean>(false);
   const onTranscriptRef = useRef(onTranscript);
   const onRecordingStateChangeRef = useRef(onRecordingStateChange);
@@ -62,10 +64,23 @@ export function useVoiceToText({
     onRecordingStateChangeRef.current?.(next);
   }, []);
 
+  const clearStopTimeout = useCallback(() => {
+    if (stopTimeoutRef.current !== null) {
+      clearTimeout(stopTimeoutRef.current);
+      stopTimeoutRef.current = null;
+    }
+  }, []);
+
   const cleanupRecognition = useCallback(
     (abort = false) => {
+      clearStopTimeout();
       const instance = recognitionRef.current;
-      if (!instance) return;
+      if (!instance) {
+        interimRef.current = '';
+        setInterimTranscript('');
+        updateListeningState(false);
+        return;
+      }
       recognitionRef.current = null;
       instance.onstart = null;
       instance.onresult = null;
@@ -80,16 +95,37 @@ export function useVoiceToText({
       } catch {
         // Ignore already-stopped errors
       }
+      interimRef.current = '';
       setInterimTranscript('');
       updateListeningState(false);
     },
-    [updateListeningState]
+    [clearStopTimeout, updateListeningState]
   );
 
   const stopListening = useCallback(() => {
+    const instance = recognitionRef.current;
+    if (!instance) return;
     isStoppingRef.current = true;
-    cleanupRecognition(false);
-  }, [cleanupRecognition]);
+    clearStopTimeout();
+    try {
+      // Call stop() without detaching onresult/onend so the browser can flush
+      // the final transcript chunk before ending.
+      instance.stop();
+    } catch {
+      cleanupRecognition(true);
+      return;
+    }
+    stopTimeoutRef.current = setTimeout(() => {
+      if (recognitionRef.current === instance) {
+        const leftover = interimRef.current.trim();
+        if (leftover) {
+          interimRef.current = '';
+          onTranscriptRef.current(leftover);
+        }
+        cleanupRecognition(true);
+      }
+    }, 600);
+  }, [clearStopTimeout, cleanupRecognition]);
 
   const startListening = useCallback(() => {
     if (!isEnabled || disabled || readOnly) return;
@@ -115,6 +151,7 @@ export function useVoiceToText({
       const recognition = new SpeechRecognitionCtor();
       recognition.continuous = true;
       recognition.interimResults = true;
+      recognition.maxAlternatives = 3;
       recognition.lang = selectedLanguage || DEFAULT_VOICE_LANGUAGE;
 
       recognition.onstart = () => {
@@ -127,6 +164,7 @@ export function useVoiceToText({
           processedIndexRef.current
         );
         processedIndexRef.current = nextResultIndex;
+        interimRef.current = interimText;
         setInterimTranscript(interimText);
 
         if (finalText) {
@@ -135,6 +173,13 @@ export function useVoiceToText({
       };
 
       recognition.onerror = (event) => {
+        if (
+          event?.error === 'language-not-supported' &&
+          selectedLanguage !== 'en-US' &&
+          !isStoppingRef.current
+        ) {
+          setSelectedLanguage('en-US');
+        }
         const msg = mapSpeechRecognitionError(event?.error);
         if (msg && !isStoppingRef.current) {
           setError(msg);
@@ -143,7 +188,16 @@ export function useVoiceToText({
       };
 
       recognition.onend = () => {
+        clearStopTimeout();
+        if (isStoppingRef.current) {
+          const leftover = interimRef.current.trim();
+          if (leftover) {
+            interimRef.current = '';
+            onTranscriptRef.current(leftover);
+          }
+        }
         recognitionRef.current = null;
+        interimRef.current = '';
         setInterimTranscript('');
         updateListeningState(false);
       };
@@ -152,6 +206,7 @@ export function useVoiceToText({
       recognition.start();
     } catch {
       recognitionRef.current = null;
+      interimRef.current = '';
       updateListeningState(false);
       setError('Unable to start voice typing right now. You can continue typing normally.');
     }
@@ -161,6 +216,7 @@ export function useVoiceToText({
     readOnly,
     isListening,
     selectedLanguage,
+    clearStopTimeout,
     cleanupRecognition,
     updateListeningState,
   ]);
@@ -180,9 +236,10 @@ export function useVoiceToText({
     }
   }, [disabled, readOnly, isListening, stopListening]);
 
-  // Stop if tab loses visibility or window loses focus, and abort on unmount
+  // Stop if tab loses visibility (hidden) and abort on unmount.
+  // Do not abort on window.blur so browser mic-permission dialogs do not kill dictation.
   useEffect(() => {
-    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    if (typeof document === 'undefined') return;
 
     const handleVisibilityChange = () => {
       if (document.hidden && recognitionRef.current) {
@@ -190,18 +247,10 @@ export function useVoiceToText({
       }
     };
 
-    const handleWindowBlur = () => {
-      if (recognitionRef.current) {
-        stopListening();
-      }
-    };
-
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('blur', handleWindowBlur);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('blur', handleWindowBlur);
       cleanupRecognition(true);
     };
   }, [stopListening, cleanupRecognition]);

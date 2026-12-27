@@ -45,6 +45,14 @@ const VoiceEnabledTextarea = forwardRef<HTMLTextAreaElement, VoiceEnabledTextare
     const internalRef = useRef<HTMLTextAreaElement | null>(null);
     const latestValueRef = useRef<string>(value || '');
     latestValueRef.current = value || '';
+    const lastSelectionRef = useRef<{ start: number; end: number } | null>(null);
+
+    const captureSelection = useCallback((el: HTMLTextAreaElement | null) => {
+      if (!el) return;
+      if (typeof el.selectionStart === 'number' && typeof el.selectionEnd === 'number') {
+        lastSelectionRef.current = { start: el.selectionStart, end: el.selectionEnd };
+      }
+    }, []);
 
     const assignRef = useCallback(
       (node: HTMLTextAreaElement | null) => {
@@ -61,12 +69,23 @@ const VoiceEnabledTextarea = forwardRef<HTMLTextAreaElement, VoiceEnabledTextare
     const handleTranscript = useCallback(
       (finalText: string) => {
         const el = internalRef.current;
+        const isFocused =
+          typeof document !== 'undefined' && el !== null && document.activeElement === el;
+        const selStart = isFocused
+          ? el?.selectionStart ?? null
+          : lastSelectionRef.current?.start ?? el?.selectionStart ?? null;
+        const selEnd = isFocused
+          ? el?.selectionEnd ?? null
+          : lastSelectionRef.current?.end ?? el?.selectionEnd ?? null;
+
         const { nextValue, nextCursorPosition } = insertTranscriptAtSelection({
           currentValue: latestValueRef.current,
           transcript: finalText,
-          selectionStart: el?.selectionStart ?? null,
-          selectionEnd: el?.selectionEnd ?? null,
+          selectionStart: selStart,
+          selectionEnd: selEnd,
         });
+
+        lastSelectionRef.current = { start: nextCursorPosition, end: nextCursorPosition };
 
         const syntheticEvent = {
           target: { value: nextValue, name: rest.name, id: rest.id },
@@ -89,17 +108,38 @@ const VoiceEnabledTextarea = forwardRef<HTMLTextAreaElement, VoiceEnabledTextare
       [onChange, rest.id, rest.name]
     );
 
+    const { onSelect, onKeyUp, onMouseUp, onBlur, ...textareaRest } = rest;
+
     return (
       <div className={`flex flex-col gap-1.5 ${voiceWrapperClassName}`}>
         <textarea
           ref={assignRef}
           value={value}
-          onChange={onChange}
+          onChange={(e) => {
+            captureSelection(e.currentTarget);
+            onChange(e);
+          }}
+          onSelect={(e) => {
+            captureSelection(e.currentTarget);
+            onSelect?.(e);
+          }}
+          onKeyUp={(e) => {
+            captureSelection(e.currentTarget);
+            onKeyUp?.(e);
+          }}
+          onMouseUp={(e) => {
+            captureSelection(e.currentTarget);
+            onMouseUp?.(e);
+          }}
+          onBlur={(e) => {
+            captureSelection(e.currentTarget);
+            onBlur?.(e);
+          }}
           disabled={disabled}
           readOnly={readOnly}
           placeholder={placeholder}
           className={className}
-          {...rest}
+          {...textareaRest}
         />
         <VoiceInputButton
           disabled={disabled}
