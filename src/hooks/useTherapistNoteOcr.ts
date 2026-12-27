@@ -27,12 +27,12 @@ async function prepareImageForOcr(imageUrl: string, degrees: number): Promise<Bl
       const srcH = swap ? img.width : img.height;
 
       const maxDim = 1800;
-      const minWidth = 1000;
+      const minWidth = 1400;
       let scale = 1;
       if (srcW > maxDim || srcH > maxDim) {
         scale = maxDim / Math.max(srcW, srcH);
       } else if (srcW < minWidth) {
-        scale = Math.min(2, minWidth / Math.max(1, srcW));
+        scale = Math.min(2.5, minWidth / Math.max(1, srcW));
       }
 
       const w = Math.max(1, Math.round(srcW * scale));
@@ -81,14 +81,11 @@ async function prepareImageForOcr(imageUrl: string, degrees: number): Promise<Bl
       const sw = bounds ? Math.min(w, bounds.maxX + 1 + cropPad) - sx : w;
       const sh = bounds ? Math.min(h, bounds.maxY + 1 + cropPad) - sy : h;
 
-      const roiScale = sw < 1200 ? Math.min(2, 1200 / Math.max(1, sw)) : 1;
-      const dstW = Math.max(1, Math.round(sw * roiScale));
-      const dstH = Math.max(1, Math.round(sh * roiScale));
       const pad = 32;
 
       const outCanvas = document.createElement('canvas');
-      outCanvas.width = dstW + pad * 2;
-      outCanvas.height = dstH + pad * 2;
+      outCanvas.width = sw + pad * 2;
+      outCanvas.height = sh + pad * 2;
       const outCtx = outCanvas.getContext('2d');
       if (!outCtx) {
         canvas.width = 0;
@@ -99,9 +96,7 @@ async function prepareImageForOcr(imageUrl: string, degrees: number): Promise<Bl
 
       outCtx.fillStyle = '#FFFFFF';
       outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
-      outCtx.imageSmoothingEnabled = true;
-      outCtx.imageSmoothingQuality = 'high';
-      outCtx.drawImage(canvas, sx, sy, sw, sh, pad, pad, dstW, dstH);
+      outCtx.drawImage(canvas, sx, sy, sw, sh, pad, pad, sw, sh);
 
       canvas.width = 0;
       canvas.height = 0;
