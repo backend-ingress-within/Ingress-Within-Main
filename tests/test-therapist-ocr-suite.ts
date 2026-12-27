@@ -5,6 +5,7 @@ import {
   CLINICAL_OCR_WARNING,
   MAX_OCR_IMAGE_BYTES,
   binarizeGrayBuffer,
+  findInkContentBounds,
   insertOcrTextAtCursor,
   runBrowserOcr,
   runBrowserOcrDetailed,
@@ -242,6 +243,42 @@ async function runTests() {
     assert.equal(detailed.lowConfidenceWords.length, 2);
     assert.equal(detailed.lowConfidenceWords[0].text, 'Nan,');
     assert.equal(detailed.lowConfidenceWords[1].text, 'Oscar');
+    passed += 1;
+  }
+
+  // 9. Dark-surround suppression whitens dark wood/table surround and paper-edge transitions while preserving interior ink
+  {
+    const width = 160;
+    const height = 160;
+    const gray = new Uint8Array(width * height);
+    // Top & left dark textured table (values 45-75), bottom-right white card (value 210)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (x >= 50 && y >= 50) {
+          gray[y * width + x] = 210;
+        } else {
+          gray[y * width + x] = ((x + y) % 5 === 0) ? 45 : 75;
+        }
+      }
+    }
+    // Ink stroke inside the bright card (x: 95..125, y: 95..105, value 25)
+    for (let y = 95; y <= 105; y++) {
+      for (let x = 95; x <= 125; x++) {
+        gray[y * width + x] = 25;
+      }
+    }
+
+    const bin = binarizeGrayBuffer(gray, width, height, 18);
+    // Dark textured table pixels and paper-edge border must be whitened
+    assert.equal(bin[10 * width + 10], 255);
+    assert.equal(bin[50 * width + 50], 255);
+    // Ink inside card must remain dark
+    assert.ok(bin[100 * width + 110] < 40);
+
+    const bounds = findInkContentBounds(bin, width, height);
+    assert.ok(bounds !== null);
+    assert.ok(bounds.minX >= 90 && bounds.maxX <= 130);
+    assert.ok(bounds.minY >= 90 && bounds.maxY <= 110);
     passed += 1;
   }
 

@@ -119,9 +119,32 @@ export function insertOcrTextAtCursor(params: {
   return { nextValue, nextCursorPosition };
 }
 
+function getIntegralLocalMean(
+  integral: Int32Array,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  radius: number
+): number {
+  const w1 = width + 1;
+  const x0 = Math.max(0, x - radius);
+  const y0 = Math.max(0, y - radius);
+  const x1 = Math.min(width - 1, x + radius);
+  const y1 = Math.min(height - 1, y + radius);
+  const count = (x1 - x0 + 1) * (y1 - y0 + 1);
+  const sum =
+    integral[(y1 + 1) * w1 + (x1 + 1)] -
+    integral[y0 * w1 + (x1 + 1)] -
+    integral[(y1 + 1) * w1 + x0] +
+    integral[y0 * w1 + x0];
+  return sum / count;
+}
+
 /**
  * Soft local background normalization using an integral image.
- * Whitens lined-notebook rules, rainbow screen moire, and uneven room shadows
+ * Whitens lined-notebook rules, rainbow screen moire, uneven room shadows,
+ * and dark non-paper backgrounds (e.g. wooden tables/desks around a note card)
  * while preserving anti-aliased grayscale ink strokes for Tesseract's LSTM.
  */
 export function binarizeGrayBuffer(
@@ -147,32 +170,82 @@ export function binarizeGrayBuffer(
     }
   }
 
-  const diffs = new Float32Array(total);
-  const hist = new Uint32Array(256);
+  const localMeans = new Float32Array(total);
+  const meanHist = new Uint32Array(256);
 
   for (let y = 0; y < height; y++) {
-    const y0 = Math.max(0, y - windowRadius);
-    const y1 = Math.min(height - 1, y + windowRadius);
     for (let x = 0; x < width; x++) {
-      const x0 = Math.max(0, x - windowRadius);
-      const x1 = Math.min(width - 1, x + windowRadius);
-      const count = (x1 - x0 + 1) * (y1 - y0 + 1);
-      const sum =
-        integral[(y1 + 1) * w1 + (x1 + 1)] -
-        integral[y0 * w1 + (x1 + 1)] -
-        integral[(y1 + 1) * w1 + x0] +
-        integral[y0 * w1 + x0];
-      const localMean = sum / count;
-      const d = localMean - gray[y * width + x];
-      diffs[y * width + x] = d;
+      const idx = y * width + x;
+      const localMean = getIntegralLocalMean(integral, width, height, x, y, windowRadius);
+      localMeans[idx] = localMean;
+      meanHist[Math.max(0, Math.min(255, Math.round(localMean)))] += 1;
+    }
+  }
+
+  // Detect bimodal dark-surround + bright-paper photos (e.g., white note card on dark table).
+  let cum = 0;
+  let p25Mean = 200;
+  let p85Mean = 220;
+  const p25Target = Math.floor(total * 0.25);
+  const p85Target = Math.floor(total * 0.85);
+  let gotP25 = false;
+  for (let b = 0; b < 256; b++) {
+    cum += meanHist[b];
+    if (!gotP25 && cum >= p25Target) {
+      p25Mean = b;
+      gotP25 = true;
+    }
+    if (cum >= p85Target) {
+      p85Mean = b;
+      break;
+    }
+  }
+
+  const hasDarkSurround = p85Mean - p25Mean > 35 && p85Mean >= 120;
+  const paperFloor = hasDarkSurround ? Math.max(95, p85Mean * 0.72) : 0;
+
+  const diffs = new Float32Array(total);
+  const hist = new Uint32Array(256);
+  let positiveTotal = 0;
+
+  for (let i = 0; i < total; i++) {
+    const localMean = localMeans[i];
+    if (localMean < paperFloor) {
+      diffs[i] = 0;
+      continue;
+    }
+    const d = localMean - gray[i];
+    diffs[i] = d;
+    if (d > 0 && d < 256) {
+      hist[Math.round(d)] += 1;
+      positiveTotal += 1;
+    }
+  }
+
+  // Suppress paper-to-table boundary lines where a wider neighborhood overlaps dark surround.
+  if (hasDarkSurround) {
+    const rEdge = windowRadius + 4;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const idx = y * width + x;
+        if (diffs[idx] <= 0) continue;
+        const nearMean = getIntegralLocalMean(integral, width, height, x, y, rEdge);
+        if (nearMean < paperFloor) {
+          diffs[idx] = 0;
+        }
+      }
+    }
+    hist.fill(0);
+    positiveTotal = 0;
+    for (let i = 0; i < total; i++) {
+      const d = diffs[i];
       if (d > 0 && d < 256) {
         hist[Math.round(d)] += 1;
+        positiveTotal += 1;
       }
     }
   }
 
-  let positiveTotal = 0;
-  for (let i = 1; i < 256; i++) positiveTotal += hist[i];
   let p98 = 60;
   if (positiveTotal > 0) {
     const target = Math.floor(positiveTotal * 0.98);
@@ -186,7 +259,7 @@ export function binarizeGrayBuffer(
     }
   }
 
-  const lowCut = Math.max(18, Math.min(44, p98 * 0.34));
+  const lowCut = Math.max(14, Math.min(28, p98 * 0.28));
   const highCut = Math.max(lowCut + 20, p98 * 0.85);
 
   const out = new Uint8Array(total);
@@ -203,6 +276,39 @@ export function binarizeGrayBuffer(
   }
 
   return out;
+}
+
+/**
+ * Find the tight bounding box of ink pixels in a binarized grayscale buffer
+ * (0 = black ink, 255 = white paper), returning null if too few ink pixels exist.
+ */
+export function findInkContentBounds(
+  bin: Uint8Array,
+  width: number,
+  height: number,
+  inkThreshold = 180
+): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+  let inkPixels = 0;
+
+  for (let y = 0; y < height; y++) {
+    const rowOffset = y * width;
+    for (let x = 0; x < width; x++) {
+      if (bin[rowOffset + x] < inkThreshold) {
+        inkPixels++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (inkPixels < 20 || maxX <= minX || maxY <= minY) return null;
+  return { minX, minY, maxX, maxY };
 }
 
 export interface OcrWordConfidence {
