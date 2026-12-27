@@ -205,8 +205,25 @@ export function binarizeGrayBuffer(
   return out;
 }
 
+export interface OcrWordConfidence {
+  text: string;
+  confidence: number;
+}
+
+export interface BrowserOcrDetailedResult {
+  text: string;
+  confidence: number | null;
+  lowConfidenceWords: OcrWordConfidence[];
+}
+
 export interface TesseractWorkerLike {
-  recognize: (image: any) => Promise<{ data?: { text?: string } }>;
+  recognize: (image: any) => Promise<{
+    data?: {
+      text?: string;
+      confidence?: number;
+      words?: Array<{ text?: string; confidence?: number }>;
+    };
+  }>;
   setParameters?: (params: Record<string, any>) => Promise<any>;
   terminate: () => Promise<any>;
 }
@@ -226,16 +243,16 @@ export interface RunBrowserOcrParams {
 }
 
 /**
- * Executes browser-based Tesseract.js OCR and guarantees worker termination
- * in a `finally` block so memory and worker threads are released.
+ * Executes browser-based Tesseract.js OCR, returning extracted text along with
+ * heuristic confidence and uncertain words, and guarantees worker termination.
  */
-export async function runBrowserOcr({
+export async function runBrowserOcrDetailed({
   imageSource,
   language = DEFAULT_OCR_LANGUAGE,
   onProgress,
   signal,
   createWorkerFn,
-}: RunBrowserOcrParams): Promise<string> {
+}: RunBrowserOcrParams): Promise<BrowserOcrDetailedResult> {
   if (!imageSource) {
     throw new Error('No image provided for OCR.');
   }
@@ -300,8 +317,33 @@ export async function runBrowserOcr({
       throw new Error('OCR_CANCELLED');
     }
 
+    const rawConfidence = result?.data?.confidence;
+    const confidence =
+      typeof rawConfidence === 'number' && Number.isFinite(rawConfidence)
+        ? Math.max(0, Math.min(100, Math.round(rawConfidence)))
+        : null;
+
+    const rawWords = Array.isArray(result?.data?.words) ? result.data.words : [];
+    const lowConfidenceWords: OcrWordConfidence[] = rawWords
+      .filter(
+        (w) =>
+          typeof w?.text === 'string' &&
+          w.text.trim().length > 0 &&
+          typeof w?.confidence === 'number' &&
+          w.confidence < 70
+      )
+      .slice(0, 20)
+      .map((w) => ({
+        text: (w.text || '').trim(),
+        confidence: Math.round(w.confidence || 0),
+      }));
+
     onProgress?.(100, 'Text extraction complete');
-    return (result?.data?.text || '').trim();
+    return {
+      text: (result?.data?.text || '').trim(),
+      confidence,
+      lowConfidenceWords,
+    };
   } finally {
     signal?.removeEventListener('abort', onAbort);
     if (worker) {
@@ -313,4 +355,9 @@ export async function runBrowserOcr({
       worker = null;
     }
   }
+}
+
+export async function runBrowserOcr(params: RunBrowserOcrParams): Promise<string> {
+  const detailed = await runBrowserOcrDetailed(params);
+  return detailed.text;
 }

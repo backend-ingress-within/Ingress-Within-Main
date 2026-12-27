@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_OCR_LANGUAGE,
+  OcrWordConfidence,
   binarizeGrayBuffer,
-  runBrowserOcr,
+  runBrowserOcrDetailed,
   validateOcrImageFile,
 } from '../lib/ocr/therapistOcr';
 
@@ -92,6 +93,8 @@ export function useTherapistNoteOcr() {
   const [progress, setProgress] = useState<number>(0);
   const [statusLabel, setStatusLabel] = useState<string>('');
   const [extractedText, setExtractedText] = useState<string>('');
+  const [confidence, setConfidence] = useState<number | null>(null);
+  const [lowConfidenceWords, setLowConfidenceWords] = useState<OcrWordConfidence[]>([]);
   const [hasExtracted, setHasExtracted] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -118,6 +121,8 @@ export function useTherapistNoteOcr() {
     setProgress(0);
     setStatusLabel('');
     setExtractedText('');
+    setConfidence(null);
+    setLowConfidenceWords([]);
     setHasExtracted(false);
     setError(null);
   }, [revokePreview]);
@@ -138,6 +143,8 @@ export function useTherapistNoteOcr() {
       setSelectedFile(file);
       setRotation(0);
       setExtractedText('');
+      setConfidence(null);
+      setLowConfidenceWords([]);
       setHasExtracted(false);
       setProgress(0);
       setStatusLabel('');
@@ -180,7 +187,7 @@ export function useTherapistNoteOcr() {
     try {
       const imageInput = await prepareImageForOcr(previewUrl, rotation);
 
-      const text = await runBrowserOcr({
+      const result = await runBrowserOcrDetailed({
         imageSource: imageInput,
         language,
         signal: controller.signal,
@@ -190,9 +197,11 @@ export function useTherapistNoteOcr() {
         },
       });
 
-      setExtractedText(text);
+      setExtractedText(result.text);
+      setConfidence(result.confidence);
+      setLowConfidenceWords(result.lowConfidenceWords);
       setHasExtracted(true);
-      if (!text) {
+      if (!result.text) {
         setError('No readable text was detected in this image. You can try rotating the image or type directly.');
       }
     } catch (err: any) {
@@ -240,6 +249,8 @@ export function useTherapistNoteOcr() {
     statusLabel,
     extractedText,
     setExtractedText,
+    confidence,
+    lowConfidenceWords,
     hasExtracted,
     error,
     selectImageFile,

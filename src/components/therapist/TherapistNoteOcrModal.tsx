@@ -54,6 +54,8 @@ export default function TherapistNoteOcrModal({
     statusLabel,
     extractedText,
     setExtractedText,
+    confidence,
+    lowConfidenceWords,
     hasExtracted,
     error,
     selectImageFile,
@@ -332,6 +334,55 @@ export default function TherapistNoteOcrModal({
                 }
                 className="flex-1 w-full border border-[#132A24]/15 rounded-lg p-3 text-xs text-[#132A24] leading-relaxed focus:border-[#4E7A66] focus:outline-hidden resize-y"
               />
+
+              {hasExtracted && (
+                <div className="mt-2.5 space-y-2">
+                  {confidence !== null && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] px-2.5 py-1.5 rounded-lg bg-[#FAFAF8] border border-[#132A24]/10">
+                      <span className="font-medium text-[#132A24]">
+                        Recognition quality:{' '}
+                        <strong
+                          className={
+                            confidence >= 80
+                              ? 'text-emerald-700'
+                              : confidence >= 60
+                                ? 'text-amber-700'
+                                : 'text-rose-700'
+                          }
+                        >
+                          {confidence >= 80 ? 'High' : confidence >= 60 ? 'Moderate' : 'Low'} ({confidence}/100)
+                        </strong>
+                      </span>
+                      <span className="text-[10px] text-[#132A24]/55">
+                        Heuristic score only — not clinical accuracy
+                      </span>
+                    </div>
+                  )}
+
+                  {lowConfidenceWords.length > 0 && (
+                    <div className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-200/80 space-y-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900/80 block">
+                        Uncertain words to verify:
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {lowConfidenceWords.map((w, idx) => (
+                          <span
+                            key={`${w.text}-${idx}`}
+                            className="px-2 py-0.5 rounded-md bg-white border border-amber-300 text-[11px] text-amber-950 font-mono"
+                            title={`Tesseract word confidence: ${w.confidence}%`}
+                          >
+                            {w.text} ({w.confidence}%)
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="text-[11px] font-medium text-[#132A24]/75">
+                    Please verify all extracted text against the original handwriting. OCR may misread clinical information.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 

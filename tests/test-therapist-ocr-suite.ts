@@ -4,8 +4,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   CLINICAL_OCR_WARNING,
   MAX_OCR_IMAGE_BYTES,
+  binarizeGrayBuffer,
   insertOcrTextAtCursor,
   runBrowserOcr,
+  runBrowserOcrDetailed,
   validateOcrImageFile,
 } from '../src/lib/ocr/therapistOcr';
 import TherapistNoteOcrModal from '../src/components/therapist/TherapistNoteOcrModal';
@@ -188,6 +190,58 @@ async function runTests() {
     assert.ok(modalHtml.includes('accept="image/jpeg,image/png,image/webp"'));
     assert.ok(modalHtml.includes('Use Camera'));
     assert.ok(modalHtml.includes('Select Image'));
+    passed += 1;
+  }
+
+  // 7. Preprocessing (binarizeGrayBuffer) whitens background/lines while preserving dark ink strokes
+  {
+    const width = 64;
+    const height = 64;
+    const gray = new Uint8Array(width * height).fill(235);
+    // Simulate a dark ink stroke in the center (value 30)
+    for (let y = 28; y <= 34; y++) {
+      for (let x = 20; x <= 44; x++) {
+        gray[y * width + x] = 30;
+      }
+    }
+    const norm = binarizeGrayBuffer(gray, width, height, 16);
+    assert.equal(norm.length, width * height);
+    assert.equal(norm[0], 255); // Background whitened
+    assert.ok(norm[30 * width + 30] < 30); // Ink preserved dark
+    assert.equal(binarizeGrayBuffer(new Uint8Array(0), 0, 0).length, 0);
+    passed += 1;
+  }
+
+  // 8. Detailed OCR confidence, low-confidence word extraction, and PSM 6 parameter verification
+  {
+    let capturedParams: Record<string, any> | null = null;
+    const detailed = await runBrowserOcrDetailed({
+      imageSource: { mockImage: true },
+      createWorkerFn: async () => ({
+        setParameters: async (params) => {
+          capturedParams = params;
+        },
+        recognize: async () => ({
+          data: {
+            text: 'Dear Nan, love Oscar',
+            confidence: 55.4,
+            words: [
+              { text: 'Dear', confidence: 88 },
+              { text: 'Nan,', confidence: 52 },
+              { text: 'love', confidence: 91 },
+              { text: 'Oscar', confidence: 64 },
+            ],
+          },
+        }),
+        terminate: async () => {},
+      }),
+    });
+
+    assert.equal(capturedParams?.['tessedit_pageseg_mode'], '6');
+    assert.equal(detailed.confidence, 55);
+    assert.equal(detailed.lowConfidenceWords.length, 2);
+    assert.equal(detailed.lowConfidenceWords[0].text, 'Nan,');
+    assert.equal(detailed.lowConfidenceWords[1].text, 'Oscar');
     passed += 1;
   }
 
