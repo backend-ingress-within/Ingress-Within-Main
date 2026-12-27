@@ -31,6 +31,9 @@ export interface SpeechRecognitionInstanceLike {
   lang: string;
   maxAlternatives?: number;
   onstart: (() => void) | null;
+  onaudiostart?: (() => void) | null;
+  onspeechstart?: (() => void) | null;
+  onnomatch?: (() => void) | null;
   onend: (() => void) | null;
   onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;

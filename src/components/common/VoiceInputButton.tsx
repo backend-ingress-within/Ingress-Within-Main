@@ -42,6 +42,7 @@ export default function VoiceInputButton({
     isEnabled,
     isSupported,
     isListening,
+    audioStatus,
     interimTranscript,
     error,
     language: activeLanguage,
@@ -125,7 +126,11 @@ export default function VoiceInputButton({
             className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#795663]"
           >
             <span className="inline-block w-2 h-2 rounded-full bg-[#795663] animate-pulse" aria-hidden="true" />
-            <span>Listening… Speak naturally</span>
+            <span>
+              {audioStatus === 'speech-detected'
+                ? 'Hearing speech…'
+                : 'Listening… Speak now'}
+            </span>
           </span>
         )}
       </div>

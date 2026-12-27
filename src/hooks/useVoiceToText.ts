@@ -31,6 +31,7 @@ export function useVoiceToText({
   const isEnabled = forceEnabled || isClientVoiceToTextEnabled();
   const [isSupported, setIsSupported] = useState<boolean>(false);
   const [isListening, setIsListening] = useState<boolean>(false);
+  const [audioStatus, setAudioStatus] = useState<'idle' | 'mic-active' | 'speech-detected'>('idle');
   const [interimTranscript, setInterimTranscript] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [selectedLanguage, setSelectedLanguage] = useState<string>(language);
@@ -38,6 +39,7 @@ export function useVoiceToText({
   const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
   const processedIndexRef = useRef<number>(0);
   const interimRef = useRef<string>('');
+  const receivedResultRef = useRef<boolean>(false);
   const stopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isStoppingRef = useRef<boolean>(false);
   const onTranscriptRef = useRef(onTranscript);
@@ -78,11 +80,15 @@ export function useVoiceToText({
       if (!instance) {
         interimRef.current = '';
         setInterimTranscript('');
+        setAudioStatus('idle');
         updateListeningState(false);
         return;
       }
       recognitionRef.current = null;
       instance.onstart = null;
+      instance.onaudiostart = null;
+      instance.onspeechstart = null;
+      instance.onnomatch = null;
       instance.onresult = null;
       instance.onerror = null;
       instance.onend = null;
@@ -97,6 +103,7 @@ export function useVoiceToText({
       }
       interimRef.current = '';
       setInterimTranscript('');
+      setAudioStatus('idle');
       updateListeningState(false);
     },
     [clearStopTimeout, updateListeningState]
@@ -120,7 +127,12 @@ export function useVoiceToText({
         const leftover = interimRef.current.trim();
         if (leftover) {
           interimRef.current = '';
+          receivedResultRef.current = true;
           onTranscriptRef.current(leftover);
+        } else if (!receivedResultRef.current) {
+          setError(
+            'No speech was captured. Make sure your microphone is allowed and not muted, or continue typing normally.'
+          );
         }
         cleanupRecognition(true);
       }
@@ -144,6 +156,8 @@ export function useVoiceToText({
 
     setError(null);
     setInterimTranscript('');
+    interimRef.current = '';
+    receivedResultRef.current = false;
     processedIndexRef.current = 0;
     isStoppingRef.current = false;
 
@@ -155,7 +169,20 @@ export function useVoiceToText({
       recognition.lang = selectedLanguage || DEFAULT_VOICE_LANGUAGE;
 
       recognition.onstart = () => {
+        setAudioStatus('mic-active');
         updateListeningState(true);
+      };
+
+      recognition.onaudiostart = () => {
+        setAudioStatus('mic-active');
+      };
+
+      recognition.onspeechstart = () => {
+        setAudioStatus('speech-detected');
+      };
+
+      recognition.onnomatch = () => {
+        setError('Could not recognize speech clearly. Try speaking a bit slower or continue typing normally.');
       };
 
       recognition.onresult = (event) => {
@@ -166,6 +193,10 @@ export function useVoiceToText({
         processedIndexRef.current = nextResultIndex;
         interimRef.current = interimText;
         setInterimTranscript(interimText);
+
+        if (interimText || finalText) {
+          receivedResultRef.current = true;
+        }
 
         if (finalText) {
           onTranscriptRef.current(finalText);
@@ -193,12 +224,18 @@ export function useVoiceToText({
           const leftover = interimRef.current.trim();
           if (leftover) {
             interimRef.current = '';
+            receivedResultRef.current = true;
             onTranscriptRef.current(leftover);
+          } else if (!receivedResultRef.current) {
+            setError(
+              'No speech was captured. Make sure your microphone is allowed and not muted, or continue typing normally.'
+            );
           }
         }
         recognitionRef.current = null;
         interimRef.current = '';
         setInterimTranscript('');
+        setAudioStatus('idle');
         updateListeningState(false);
       };
 
@@ -259,6 +296,7 @@ export function useVoiceToText({
     isEnabled,
     isSupported,
     isListening,
+    audioStatus,
     interimTranscript,
     error,
     language: selectedLanguage,
