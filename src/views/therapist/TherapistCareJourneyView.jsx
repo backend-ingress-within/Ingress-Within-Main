@@ -14,6 +14,7 @@ import {
   RefreshCw,
   X
 } from 'lucide-react';
+import VoiceEnabledTextarea from '../../components/common/VoiceEnabledTextarea';
 
 export default function TherapistCareJourneyView({
   clientId,
@@ -574,9 +575,10 @@ export default function TherapistCareJourneyView({
                 <label className="text-[11px] font-semibold text-[#132A24]/70 block">
                   Transition Clinical Rationale (Optional):
                 </label>
-                <textarea
+                <VoiceEnabledTextarea
                   value={transitionReason}
                   onChange={(e) => setTransitionReason(e.target.value)}
+                  compactVoice={true}
                   placeholder="e.g., Client achieved symptom remission and completed active treatment plan..."
                   rows={3}
                   className="w-full p-2.5 border border-[#132A24]/15 rounded-lg text-xs outline-hidden focus:border-[#4E7A66] focus:ring-1 focus:ring-[#4E7A66]"

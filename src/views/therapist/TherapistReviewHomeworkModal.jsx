@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { X, CheckCircle2, MessageSquare, AlertCircle, Clock, BookOpen } from 'lucide-react';
+import VoiceEnabledTextarea from '../../components/common/VoiceEnabledTextarea';
 
 export default function TherapistReviewHomeworkModal({
   assignmentId,
@@ -150,8 +151,9 @@ export default function TherapistReviewHomeworkModal({
                 <MessageSquare size={13} className="text-[#4E7A66]" />
                 Clinician Feedback & Reflections
               </label>
-              <textarea
+              <VoiceEnabledTextarea
                 rows={4}
+                compactVoice={true}
                 placeholder="Add constructive clinical notes, validation, or insights for your client to read..."
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}

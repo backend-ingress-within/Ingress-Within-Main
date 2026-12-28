@@ -21,6 +21,7 @@ import {
   Shield,
   Layers,
 } from 'lucide-react';
+import VoiceEnabledTextarea from '../../components/common/VoiceEnabledTextarea';
 
 export default function TherapistTherapeuticProfileView({
   clientId,
@@ -819,8 +820,9 @@ export default function TherapistTherapeuticProfileView({
 
               <div>
                 <label className="block font-semibold text-[#132A24] mb-1">Clinical Description / Focus</label>
-                <textarea
+                <VoiceEnabledTextarea
                   rows={2}
+                  compactVoice={true}
                   value={goalForm.description}
                   onChange={(e) => setGoalForm({ ...goalForm, description: e.target.value })}
                   placeholder="Clinical intervention notes and context..."
@@ -865,8 +867,9 @@ export default function TherapistTherapeuticProfileView({
                 <label className="block font-semibold text-[#132A24] mb-1">
                   Therapist Feedback (Visible to Client)
                 </label>
-                <textarea
+                <VoiceEnabledTextarea
                   rows={3}
+                  compactVoice={true}
                   value={goalForm.therapistFeedback}
                   onChange={(e) => setGoalForm({ ...goalForm, therapistFeedback: e.target.value })}
                   placeholder="Collaborative feedback or encouraging notes for the client..."
@@ -1003,9 +1006,10 @@ export default function TherapistTherapeuticProfileView({
 
                 <div>
                   <label className="block font-semibold text-emerald-950 mb-1">Progress Observed *</label>
-                  <textarea
+                  <VoiceEnabledTextarea
                     rows={2}
                     required
+                    compactVoice={true}
                     value={reviewCompletionForm.progressObserved}
                     onChange={(e) =>
                       setReviewCompletionForm({ ...reviewCompletionForm, progressObserved: e.target.value })
@@ -1017,8 +1021,9 @@ export default function TherapistTherapeuticProfileView({
 
                 <div>
                   <label className="block font-semibold text-emerald-950 mb-1">Collaborative Next Steps</label>
-                  <textarea
+                  <VoiceEnabledTextarea
                     rows={2}
+                    compactVoice={true}
                     value={reviewCompletionForm.collaborativeNextSteps}
                     onChange={(e) =>
                       setReviewCompletionForm({ ...reviewCompletionForm, collaborativeNextSteps: e.target.value })
@@ -1040,8 +1045,9 @@ export default function TherapistTherapeuticProfileView({
 
                 <div>
                   <label className="block font-semibold text-amber-950 mb-1">Internal Clinical Formulation / Notes</label>
-                  <textarea
+                  <VoiceEnabledTextarea
                     rows={3}
+                    compactVoice={true}
                     value={reviewCompletionForm.clinicalNotesInternal}
                     onChange={(e) =>
                       setReviewCompletionForm({ ...reviewCompletionForm, clinicalNotesInternal: e.target.value })
@@ -1108,9 +1114,10 @@ export default function TherapistTherapeuticProfileView({
 
               <div>
                 <label className="block font-semibold text-[#132A24] mb-1">Note for Discussion / Follow-up *</label>
-                <textarea
+                <VoiceEnabledTextarea
                   rows={3}
                   required
+                  compactVoice={true}
                   value={clarificationNote}
                   onChange={(e) => setClarificationNote(e.target.value)}
                   placeholder="e.g. Inquire about onset timeline of panic episodes in work meetings..."

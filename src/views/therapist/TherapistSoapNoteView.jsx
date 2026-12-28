@@ -14,6 +14,7 @@ import {
   ScanText
 } from 'lucide-react';
 import TherapistNoteOcrModal from '../../components/therapist/TherapistNoteOcrModal';
+import VoiceEnabledTextarea from '../../components/common/VoiceEnabledTextarea';
 import { insertOcrTextAtCursor } from '../../lib/ocr/therapistOcr';
 
 export default function TherapistSoapNoteView({
@@ -409,12 +410,14 @@ export default function TherapistSoapNoteView({
           <p className="text-[11px] text-[#132A24]/50">
             Primary presenting issues, direct quotes, emotional state, narrative context, and symptoms as reported by the client.
           </p>
-          <textarea
+          <VoiceEnabledTextarea
             ref={subjectiveRef}
             rows={4}
             value={subjective}
             onChange={handleFieldChange(setSubjective)}
             readOnly={isReadOnly}
+            compactVoice={true}
+            showLanguageSelector={true}
             placeholder={isReadOnly ? 'No notes recorded.' : "Client states: 'Feeling overwhelmed with work deadlines...' Reported sleep disturbances for the past 3 days..."}
             className={`w-full border rounded-xl p-3.5 text-xs outline-hidden transition-all ${
               isReadOnly
@@ -452,12 +455,14 @@ export default function TherapistSoapNoteView({
           <p className="text-[11px] text-[#132A24]/50">
             Affect, eye contact, speech rate and cadence, cognitive coherence, behavioural cues, psychomotor activity, and clinical presentation.
           </p>
-          <textarea
+          <VoiceEnabledTextarea
             ref={objectiveRef}
             rows={4}
             value={objective}
             onChange={handleFieldChange(setObjective)}
             readOnly={isReadOnly}
+            compactVoice={true}
+            showLanguageSelector={true}
             placeholder={isReadOnly ? 'No notes recorded.' : 'Affect appeared anxious with rapid speech rate. Good eye contact maintained throughout session. Coherent thought process...'}
             className={`w-full border rounded-xl p-3.5 text-xs outline-hidden transition-all ${
               isReadOnly
@@ -495,12 +500,14 @@ export default function TherapistSoapNoteView({
           <p className="text-[11px] text-[#132A24]/50">
             Clinical analysis, appraisal of treatment response, diagnostic considerations, defense mechanisms, and progress toward therapeutic goals.
           </p>
-          <textarea
+          <VoiceEnabledTextarea
             ref={assessmentRef}
             rows={4}
             value={assessment}
             onChange={handleFieldChange(setAssessment)}
             readOnly={isReadOnly}
+            compactVoice={true}
+            showLanguageSelector={true}
             placeholder={isReadOnly ? 'No notes recorded.' : 'Client demonstrating acute adjustment stress with generalized anxiety features. Good psychological mindedness and responsiveness to cognitive reframing...'}
             className={`w-full border rounded-xl p-3.5 text-xs outline-hidden transition-all ${
               isReadOnly
@@ -538,12 +545,14 @@ export default function TherapistSoapNoteView({
           <p className="text-[11px] text-[#132A24]/50">
             Assigned homework, psychoeducational tools, modality interventions planned for subsequent sessions, follow-up schedule, and safety monitoring.
           </p>
-          <textarea
+          <VoiceEnabledTextarea
             ref={planRef}
             rows={4}
             value={plan}
             onChange={handleFieldChange(setPlan)}
             readOnly={isReadOnly}
+            compactVoice={true}
+            showLanguageSelector={true}
             placeholder={isReadOnly ? 'No notes recorded.' : 'Introduce 5-4-3-2-1 grounding exercise. Assign thought record worksheet for catastrophic appraisals. Next session scheduled in 1 week...'}
             className={`w-full border rounded-xl p-3.5 text-xs outline-hidden transition-all ${
               isReadOnly

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { X, BookOpen, Clock, Target, AlertCircle, CheckCircle2, Sparkles } from 'lucide-react';
+import VoiceEnabledTextarea from '../../components/common/VoiceEnabledTextarea';
 
 export default function TherapistAssignHomeworkModal({
   session,
@@ -198,10 +199,11 @@ export default function TherapistAssignHomeworkModal({
             <label className="block text-xs font-medium text-[#132A24]/70 mb-1">
               Instructions for Client <span className="text-red-500">*</span>
             </label>
-            <textarea
+            <VoiceEnabledTextarea
               rows={4}
               required
               maxLength={5000}
+              compactVoice={true}
               placeholder="Provide clear, step-by-step guidance on how the client should complete this self-work..."
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
