@@ -1471,24 +1471,24 @@
 .v3-site .foot .fine{margin-top:34px;padding-top:20px;border-top:1px solid rgba(246,241,234,.22);font-size:.82rem;line-height:1.6;color:rgba(246,241,234,.84)}
 
 /* V3 Header Actions, Single-Line Desktop Nav & Mobile Menubar */
-.v3-site .nav .wrap{max-width:1180px;height:68px;min-height:68px;padding-top:0;padding-bottom:0;gap:16px;flex-wrap:nowrap}
+.v3-site .nav > .wrap{max-width:1180px;height:68px;min-height:68px;padding-top:0;padding-bottom:0;gap:16px;flex-wrap:nowrap}
 .v3-site .nav .logo{white-space:nowrap;flex-shrink:0;gap:10px}
 .v3-site .nav .logo img{width:36px;height:36px;flex-shrink:0}
 .v3-site .nav .logo span{font-size:1.32rem;white-space:nowrap}
 .v3-site .nav nav{display:flex;align-items:center}
-.v3-site .nav ul{display:flex;align-items:center;gap:20px;flex-wrap:nowrap}
-.v3-site .nav ul a{white-space:nowrap;font-size:.92rem}
+.v3-site .nav nav ul{display:flex;align-items:center;gap:20px;flex-wrap:nowrap}
+.v3-site .nav nav ul a{white-space:nowrap;font-size:.92rem}
 .v3-site .nav-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
 .v3-site .nav-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
 .v3-site .nav-actions .btn.small{white-space:nowrap;padding:9px 16px;font-size:.86rem}
 .v3-site .nav-toggle{display:none;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;border:1px solid rgba(40,61,56,.18);background:#FDFBF8;color:var(--forest);cursor:pointer;flex-shrink:0}
 .v3-site .nav-toggle:hover{background:rgba(121,86,99,.1);color:var(--plum)}
-.v3-site .v3-mobile-menu{background:#F6F1EA;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0 18px}
-.v3-site .v3-mobile-menu-inner{display:flex;flex-direction:column;gap:14px}
-.v3-site .v3-mobile-links{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-.v3-site .v3-mobile-links a{display:block;padding:10px 12px;border-radius:10px;text-decoration:none;color:var(--forest);font-weight:500;font-size:1rem}
-.v3-site .v3-mobile-links a[aria-current="page"]{background:rgba(121,86,99,.12);color:var(--plum);font-weight:600}
-.v3-site .v3-mobile-actions{display:flex;flex-wrap:wrap;gap:10px;padding-top:6px;border-top:1px solid rgba(40,61,56,.1)}
+.v3-site .v3-mobile-menu{background:#F6F1EA;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0 18px;max-height:calc(100vh - 60px);overflow-y:auto}
+.v3-site .nav .v3-mobile-menu-inner{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;height:auto;min-height:0;gap:14px}
+.v3-site .nav .v3-mobile-links{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.v3-site .nav .v3-mobile-links a{display:block;padding:10px 12px;border-radius:10px;text-decoration:none;color:var(--forest);font-weight:500;font-size:1rem}
+.v3-site .nav .v3-mobile-links a[aria-current="page"]{background:rgba(121,86,99,.12);color:var(--plum);font-weight:600}
+.v3-site .v3-mobile-actions{display:flex;flex-wrap:wrap;gap:10px;padding-top:10px;border-top:1px solid rgba(40,61,56,.1)}
 .v3-site .v3-mobile-actions .btn.small{flex:1 1 140px;text-align:center;white-space:nowrap}
 
 .v3-site .v3-footer-logo{display:inline-flex;align-items:center;gap:12px;text-decoration:none}
@@ -1511,11 +1511,73 @@
 }
 
 @media (max-width:760px){
-  .v3-site .nav .wrap{height:60px;min-height:60px}
+  .v3-site .nav > .wrap{height:60px;min-height:60px}
   .v3-site .nav .logo span{font-size:1.15rem}
   .v3-site .nav-actions{display:none}
   .v3-site .fgrid{grid-template-columns:1fr;gap:28px}
   .v3-site .foot{padding:42px 0 30px}
+
+  /* Horizontal swipeable card carousels on mobile to keep page height compact */
+  .v3-site #why .beats,
+  .v3-site .week,
+  .v3-site .threecards,
+  .v3-site .own,
+  .v3-site .routes,
+  .v3-site .beliefs,
+  .v3-site .beliefs.two,
+  .v3-site .beliefs.four,
+  .v3-site .rcards,
+  .v3-site .tools,
+  .v3-site .pgrid,
+  .v3-site .lgs,
+  .v3-site .ccards,
+  .v3-site .whyt,
+  .v3-site .whyt.four,
+  .v3-site .dbts,
+  .v3-site .team,
+  .v3-site .echo,
+  .v3-site .versus{
+    display:flex!important;
+    flex-direction:row!important;
+    flex-wrap:nowrap!important;
+    gap:14px!important;
+    overflow-x:auto!important;
+    overflow-y:visible!important;
+    scroll-snap-type:x mandatory;
+    -webkit-overflow-scrolling:touch;
+    padding:4px 4px 14px;
+    margin-left:-4px;
+    margin-right:-4px;
+    scrollbar-width:thin;
+    scrollbar-color:rgba(121,86,99,.35) transparent;
+  }
+
+  .v3-site #why .beats > *,
+  .v3-site .week > *,
+  .v3-site .threecards > *,
+  .v3-site .own > *,
+  .v3-site .routes > *,
+  .v3-site .beliefs > *,
+  .v3-site .rcards > *,
+  .v3-site .tools > *,
+  .v3-site .pgrid > *,
+  .v3-site .lgs > *,
+  .v3-site .ccards > *,
+  .v3-site .whyt > *,
+  .v3-site .dbts > *,
+  .v3-site .team > *,
+  .v3-site .echo > *,
+  .v3-site .versus > *{
+    flex:0 0 82%!important;
+    max-width:320px!important;
+    min-width:0;
+    scroll-snap-align:start;
+  }
+
+  .v3-site #why .beat .vis{
+    max-width:100%!important;
+    margin:0 0 12px!important;
+  }
 }
 
 /* ===== V3 Therapist Profile Modal & Comprehensive Mobile Responsiveness ===== */
