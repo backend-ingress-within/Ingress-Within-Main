@@ -1517,3 +1517,56 @@
   .v3-site .fgrid{grid-template-columns:1fr;gap:28px}
   .v3-site .foot{padding:42px 0 30px}
 }
+
+/* ===== V3 Therapist Profile Modal & Comprehensive Mobile Responsiveness ===== */
+.v3-site{overflow-x:clip}
+.v3-site h1,.v3-site h2,.v3-site h3,.v3-site p,.v3-site li{overflow-wrap:break-word}
+.v3-site .v3-mobile-menu{max-height:calc(100vh - 60px);overflow-y:auto}
+
+.v3-tmodal-backdrop{position:fixed;inset:0;z-index:1200;background-color:rgba(40,61,56,.58);display:flex;align-items:center;justify-content:center;padding:16px}
+.v3-tmodal-dialog{position:relative;display:flex;flex-direction:column;max-width:820px;width:100%;max-height:min(90vh,760px);background:#F6F1EA;color:#283D38;border-radius:26px;box-shadow:0 24px 60px rgba(20,35,31,.28);overflow:hidden}
+.v3-tmodal-inner{overflow-y:auto;padding:28px;display:grid;grid-template-columns:minmax(200px,240px) 1fr;gap:26px;align-items:start}
+.v3-tmodal-info{padding-right:18px;min-width:0}
+.v3-tmodal-footer{padding:14px 28px;background:#FDFBF8;border-top:1px solid rgba(40,61,56,.1);display:flex;justify-content:flex-end;align-items:center;gap:12px}
+
+@media (max-width:720px){
+  .v3-tmodal-backdrop{padding:8px}
+  .v3-tmodal-dialog{max-height:94vh;border-radius:20px}
+  .v3-tmodal-inner{grid-template-columns:1fr;padding:20px 18px;gap:18px}
+  .v3-tmodal-media .photo{max-width:200px;margin:0 auto}
+  .v3-tmodal-info{padding-right:0}
+  .v3-tmodal-footer{padding:12px 18px}
+  .v3-tmodal-footer .btn{width:100%;text-align:center}
+}
+
+@media (max-width:640px){
+  .v3-site .wrap{padding:0 16px}
+  .v3-site .hero{padding:32px 0 48px}
+  .v3-site .band{padding:52px 0}
+  .v3-site .hero h1{font-size:clamp(2rem,8.4vw,2.6rem);line-height:1.12}
+  .v3-site .lead{font-size:1.05rem}
+  .v3-site .hero .cta-row,.v3-site .endcta .cta-row,.v3-site .band.final .cta-row{justify-content:center}
+  .v3-site .hero .cta-row .btn,.v3-site .endcta .cta-row .btn,.v3-site .band.final .cta-row .btn{width:100%;max-width:320px;text-align:center}
+  .v3-site .filters{flex-direction:column;align-items:stretch;gap:10px}
+  .v3-site .filters label{width:100%}
+  .v3-site .filters select,.v3-site .filters input{min-width:0;width:100%}
+  .v3-site .filters .btn{width:100%;text-align:center}
+  .v3-site .tgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .v3-site button.tc{padding:10px 10px 14px;border-radius:18px}
+  .v3-site .route,.v3-site .panel,.v3-site .versus article,.v3-site .echo article{padding:20px 18px}
+  .v3-site .pricebox{padding:24px 18px;border-radius:20px}
+  .v3-site .pricebox .big{font-size:2.35rem}
+  .v3-site .more{grid-template-columns:1fr}
+  .v3-site .wk li{min-width:38px;padding:8px 10px;font-size:.85rem}
+  .v3-site .foot ul a{display:inline-block;padding:4px 0}
+}
+
+@media (max-width:480px){
+  .v3-site .strip ul{grid-template-columns:1fr;gap:12px}
+  .v3-site .sides div{grid-template-columns:1fr;gap:2px}
+  .v3-site .v3-mobile-actions .btn.small{flex:1 1 100%}
+}
+
+@media (max-width:375px){
+  .v3-site .tgrid{grid-template-columns:1fr}
+}

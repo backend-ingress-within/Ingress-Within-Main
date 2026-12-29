@@ -69,17 +69,7 @@ export default function V3TherapistProfileModal({
 
   return (
     <div
-      className="v3-site"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 1200,
-        backgroundColor: 'rgba(40, 61, 56, 0.58)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-      }}
+      className="v3-site v3-tmodal-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -90,20 +80,7 @@ export default function V3TherapistProfileModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={`v3-tmodal-title-${therapist.id}`}
-        className="tmodal"
-        style={{
-          position: 'relative',
-          display: 'flex',
-          flexDirection: 'column',
-          maxWidth: '820px',
-          width: '100%',
-          maxHeight: 'min(90vh, 760px)',
-          background: '#F6F1EA',
-          color: '#283D38',
-          borderRadius: '26px',
-          boxShadow: '0 24px 60px rgba(20, 35, 31, 0.28)',
-          overflow: 'hidden',
-        }}
+        className="tmodal v3-tmodal-dialog"
       >
         <button
           ref={closeBtnRef}
@@ -133,18 +110,8 @@ export default function V3TherapistProfileModal({
           &times;
         </button>
 
-        <div
-          className="inner"
-          style={{
-            overflowY: 'auto',
-            padding: '28px',
-            display: 'grid',
-            gridTemplateColumns: 'minmax(200px, 240px) 1fr',
-            gap: '26px',
-            alignItems: 'start',
-          }}
-        >
-          <div>
+        <div className="inner v3-tmodal-inner">
+          <div className="v3-tmodal-media">
             <div
               className="photo r45 tp"
               role="img"
@@ -179,7 +146,7 @@ export default function V3TherapistProfileModal({
             )}
           </div>
 
-          <div className="info" style={{ paddingRight: '18px' }}>
+          <div className="info v3-tmodal-info">
             {isPreview && (
               <span
                 style={{
@@ -317,17 +284,7 @@ export default function V3TherapistProfileModal({
           </div>
         </div>
 
-        <div
-          style={{
-            padding: '14px 28px',
-            background: '#FDFBF8',
-            borderTop: '1px solid rgba(40, 61, 56, 0.1)',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
+        <div className="v3-tmodal-footer">
           {isPreview ? (
             <button type="button" className="btn" disabled style={{ opacity: 0.7, cursor: 'default' }}>
               See if they are your fit
@@ -339,24 +296,6 @@ export default function V3TherapistProfileModal({
           )}
         </div>
       </div>
-
-      <style jsx>{`
-        @media (max-width: 720px) {
-          .tmodal {
-            max-height: 94vh !important;
-            border-radius: 20px !important;
-          }
-          .tmodal .inner {
-            grid-template-columns: 1fr !important;
-            padding: 20px !important;
-            gap: 18px !important;
-          }
-          .tmodal .photo {
-            max-width: 200px;
-            margin: 0 auto;
-          }
-        }
-      `}</style>
     </div>
   );
 }
