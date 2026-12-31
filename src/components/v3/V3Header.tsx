@@ -72,14 +72,12 @@ export default function V3Header() {
             >
               Self Help Login
             </a>
-            <a
+            <Link
               className="btn small"
-              href="#v3-placeholder"
-              data-v3-placeholder="https://YOUR-CALL-REQUEST-LINK"
-              rel="noopener"
+              href="/therapy"
             >
               Book a free call
-            </a>
+            </Link>
           </div>
 
           <button
@@ -137,15 +135,13 @@ export default function V3Header() {
               >
                 Self Help Login
               </a>
-              <a
+              <Link
                 className="btn small"
-                href="#v3-placeholder"
-                data-v3-placeholder="https://YOUR-CALL-REQUEST-LINK"
-                rel="noopener"
+                href="/therapy"
                 onClick={() => setMenuOpen(false)}
               >
                 Book a free call
-              </a>
+              </Link>
             </div>
           </div>
         </div>
