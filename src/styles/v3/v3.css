@@ -1666,3 +1666,29 @@
 .v3-site .belief > .art{aspect-ratio:4 / 3;display:flex;align-items:center;justify-content:center;border-radius:16px;overflow:hidden;background:#F6F1EA!important}
 .v3-site .belief > .art > img{width:100%!important;height:100%!important;object-fit:contain!important;display:block;border-radius:14px}
 .v3-site .belief > .art > svg{width:100%;height:100%;display:block}
+
+/* V3 Contact page: The Unsaid WhatsApp Community card */
+.v3-site .v3-unsaid-band{padding-top:16px}
+.v3-site .v3-unsaid-card{background:#FDFBF8;border:1px solid #E7DECF;border-radius:24px;padding:40px 44px;box-shadow:0 6px 24px rgba(22,39,35,.04)}
+.v3-site .v3-unsaid-grid{display:grid;grid-template-columns:1.35fr .85fr;gap:36px;align-items:center}
+.v3-site .v3-unsaid-title{font-family:var(--font-v3-serif),"Newsreader",Georgia,serif;font-size:clamp(1.75rem,3vw,2.35rem);font-weight:400;line-height:1.18;margin:0 0 14px;color:var(--forest)}
+.v3-site .v3-unsaid-title .v3-unsaid-brand{color:var(--plum)}
+.v3-site .v3-unsaid-title em{font-style:italic;color:#5C6873;font-size:.82em;font-weight:400}
+.v3-site .v3-unsaid-lead{font-size:1.05rem;font-weight:600;color:var(--forest);margin:0 0 12px;line-height:1.5}
+.v3-site .v3-unsaid-desc{font-size:.96rem;color:#5C6873;line-height:1.65;margin:0 0 22px}
+.v3-site .v3-unsaid-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:13px 26px;border-radius:999px;background:#162723;color:#fff;text-decoration:none;font-size:.94rem;font-weight:600;transition:background .18s ease,transform .18s ease}
+.v3-site .v3-unsaid-btn svg{color:#25D366;flex-shrink:0}
+.v3-site .v3-unsaid-btn:hover{background:#203631;transform:translateY(-1px)}
+.v3-site .v3-unsaid-qrcol{border-left:1px solid #E7DECF;padding-left:36px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.v3-site .v3-unsaid-qrbox{position:relative;display:inline-flex;align-items:center;justify-content:center;width:176px;height:176px;padding:10px;background:#fff;border:1px solid #E7DECF;border-radius:18px;box-shadow:0 4px 14px rgba(22,39,35,.05);transition:transform .18s ease,box-shadow .18s ease}
+.v3-site .v3-unsaid-qrbox:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(22,39,35,.1)}
+.v3-site .v3-unsaid-qrimg{width:100%;height:100%;object-fit:contain;display:block}
+.v3-site .v3-unsaid-qrbadge{position:absolute;width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid #E7DECF;box-shadow:0 2px 8px rgba(0,0,0,.1);display:inline-flex;align-items:center;justify-content:center;pointer-events:none}
+.v3-site .v3-unsaid-qrlabel{margin-top:14px;font-family:var(--font-v3-mono),monospace;font-size:.7rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--plum)}
+.v3-site .v3-unsaid-qrsub{margin-top:4px;font-size:.82rem;color:#5C6873}
+@media (max-width:760px){
+  .v3-site .v3-unsaid-card{padding:26px 20px;border-radius:20px}
+  .v3-site .v3-unsaid-grid{grid-template-columns:1fr;gap:24px}
+  .v3-site .v3-unsaid-qrcol{border-left:0;border-top:1px solid #E7DECF;padding-left:0;padding-top:24px}
+  .v3-site .v3-unsaid-btn{width:100%}
+}
