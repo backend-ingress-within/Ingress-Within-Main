@@ -13,8 +13,8 @@ export const metadata: Metadata = {
     canonical: "https://ingresswithin.com/v3/therapists",
   },
   robots: {
-    index: false,
-    follow: false,
+    index: true,
+    follow: true,
   },
   openGraph: {
     title: "Our Therapists and How We Choose Them | Ingress Within",

@@ -7,7 +7,7 @@ export default function V3Footer() {
       <div className="wrap">
         <div className="fgrid">
           <div className="fbrand">
-            <Link className="logo" href="/v3" aria-label="Ingress Within, home">
+            <Link className="logo" href="/" aria-label="Ingress Within, home">
               <img src="/v3/assets/iw-mark.png" width={40} height={40} alt="" />
               <span>
                 Ingress <b>Within</b>
@@ -31,7 +31,7 @@ export default function V3Footer() {
                 <Link href="/v3/therapists">Find a therapist</Link>
               </li>
               <li>
-                <Link href="/v3#faq">FAQ</Link>
+                <Link href="/#faq">FAQ</Link>
               </li>
             </ul>
           </div>

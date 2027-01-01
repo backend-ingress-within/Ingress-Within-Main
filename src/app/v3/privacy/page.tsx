@@ -9,8 +9,8 @@ export const metadata: Metadata = {
     canonical: "https://ingresswithin.com/v3/privacy",
   },
   robots: {
-    index: false,
-    follow: false,
+    index: true,
+    follow: true,
   },
   openGraph: {
     title: "Privacy Policy | Ingress Within",

@@ -3,6 +3,8 @@ import { headers } from 'next/headers';
 import { generatePageMetadata } from '../../lib/seo/metadata';
 import { getSubdomain } from '../../config/subdomains';
 import AppClient from './AppClient';
+import V3Shell from '../../components/v3/V3Shell';
+import { V3_PAGES_HTML } from '../../components/v3/data/v3PagesHtml';
 
 const KNOWN_PUBLIC_ROUTES = new Set([
   '',
@@ -155,6 +157,29 @@ export async function generateMetadata({ params }) {
     };
   }
 
+  if (!rawPath) {
+    return {
+      title: 'Online Therapy in India from ₹799 | Ingress Within',
+      description:
+        'Share your concerns and get three therapist matches, or book a free consultation call and let our team match you. Video therapy from ₹799 in 7 languages.',
+      alternates: {
+        canonical: 'https://ingresswithin.com/',
+      },
+      robots: {
+        index: true,
+        follow: true,
+      },
+      openGraph: {
+        title: 'Online Therapy in India from ₹799 | Ingress Within',
+        description:
+          'Share your concerns and get three therapist matches, or book a free consultation call and let our team match you. Video therapy from ₹799 in 7 languages.',
+        url: 'https://ingresswithin.com/',
+        type: 'website',
+        images: [{ url: '/v3/assets/og-image.png' }],
+      },
+    };
+  }
+
   return generatePageMetadata({ slug });
 }
 
@@ -299,6 +324,14 @@ export default async function CatchAllPage({ params }) {
     else if (rawPath === 'v2') initialRoute = 'v2-home';
     else if (rawPath.startsWith('v2/')) initialRoute = `v2-${rawPath.slice(3)}`;
     else if (rawPath) initialRoute = rawPath;
+  }
+
+  if (initialRoute === 'home') {
+    return (
+      <V3Shell>
+        <div dangerouslySetInnerHTML={{ __html: V3_PAGES_HTML.home }} />
+      </V3Shell>
+    );
   }
 
   return <AppClient initialRoute={initialRoute} />;

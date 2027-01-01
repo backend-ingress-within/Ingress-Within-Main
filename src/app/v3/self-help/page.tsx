@@ -9,8 +9,8 @@ export const metadata: Metadata = {
     canonical: "https://ingresswithin.com/v3/self-help",
   },
   robots: {
-    index: false,
-    follow: false,
+    index: true,
+    follow: true,
   },
   openGraph: {
     title: "Guided Journaling for Self-Reflection | Ingress Within",

@@ -32,7 +32,7 @@ export default function V3Header() {
   return (
     <header className="nav">
       <div className="wrap">
-        <Link className="logo" href="/v3" aria-label="Ingress Within, home">
+        <Link className="logo" href="/" aria-label="Ingress Within, home">
           <img
             src="/v3/assets/iw-mark.png"
             width={36}

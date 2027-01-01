@@ -9,8 +9,8 @@ export const metadata: Metadata = {
     canonical: "https://ingresswithin.com/v3/contact",
   },
   robots: {
-    index: false,
-    follow: false,
+    index: true,
+    follow: true,
   },
   openGraph: {
     title: "Contact Ingress Within | Talk to Our Team",

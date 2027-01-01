@@ -100,7 +100,11 @@ export default function V3Runtime() {
       }
 
       const href = anchor.getAttribute('href');
-      if (href && href.startsWith('/v3') && !anchor.getAttribute('target')) {
+      if (
+        href &&
+        (href === '/' || href.startsWith('/#') || href.startsWith('/v3')) &&
+        !anchor.getAttribute('target')
+      ) {
         e.preventDefault();
         router.push(href);
       }

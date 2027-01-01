@@ -9,8 +9,8 @@ export const metadata: Metadata = {
     canonical: "https://ingresswithin.com/v3/therapy",
   },
   robots: {
-    index: false,
-    follow: false,
+    index: true,
+    follow: true,
   },
   openGraph: {
     title: "What Is Online Therapy Like? A Plain Guide | Ingress Within",
